@@ -1,0 +1,148 @@
+﻿{
+  "created": "1787723131144",
+  "updated": "1787723131144",
+  "name": "magenta",
+  "description": "",
+  "tags": [],
+  "pieces": [
+    "@puchoaistudio/tool-webhook",
+    "@puchoaistudio/tool-tallyconnectionv3"
+  ],
+  "template": {
+    "displayName": "magenta",
+    "trigger": {
+      "name": "trigger",
+      "valid": true,
+      "displayName": "Catch Webhook",
+      "type": "TOOL_TRIGGER",
+      "settings": {
+        "pieceName": "@puchoaistudio/tool-webhook",
+        "pieceVersion": "2.0.4",
+        "input": {
+          "authType": "none",
+          "authFields": {}
+        },
+        "sampleData": {},
+        "propertySettings": {
+          "authType": {
+            "type": "MANUAL"
+          },
+          "authFields": {
+            "type": "MANUAL",
+            "schema": {}
+          },
+          "liveMarkdown": {
+            "type": "MANUAL"
+          },
+          "syncMarkdown": {
+            "type": "MANUAL"
+          },
+          "testMarkdown": {
+            "type": "MANUAL"
+          }
+        },
+        "triggerName": "catch_webhook"
+      },
+      "nextAction": {
+        "name": "step_1",
+        "skip": false,
+        "type": "PIECE",
+        "valid": true,
+        "settings": {
+          "input": {
+            "secretCode": "test",
+            "tallyconnection": "6361698c-f12c-4760-9a68-b522b27b5096",
+            "incomingSecretKey": "{{trigger['body']['secret']}}"
+          },
+          "pieceName": "@puchoaistudio/tool-tallyconnectionv3",
+          "actionName": "get_tally_connection",
+          "sampleData": {},
+          "pieceVersion": "2.2.0",
+          "propertySettings": {
+            "secretCode": {
+              "type": "MANUAL"
+            },
+            "tallyconnection": {
+              "type": "MANUAL"
+            },
+            "incomingSecretKey": {
+              "type": "MANUAL"
+            }
+          },
+          "errorHandlingOptions": {
+            "retryOnFailure": {
+              "value": false
+            },
+            "continueOnFailure": {
+              "value": false
+            }
+          }
+        },
+        "nextAction": {
+          "name": "step_2",
+          "type": "PIECE",
+          "valid": true,
+          "settings": {
+            "input": {
+              "fields": {
+                "body": "{{step_1}}",
+                "status": 200,
+                "headers": {}
+              },
+              "respond": "stop",
+              "responseType": "json"
+            },
+            "pieceName": "@puchoaistudio/tool-webhook",
+            "actionName": "return_response",
+            "sampleData": {},
+            "pieceVersion": "2.0.4",
+            "propertySettings": {
+              "fields": {
+                "type": "MANUAL",
+                "schema": {
+                  "body": {
+                    "type": "JSON",
+                    "required": true,
+                    "displayName": "JSON Body"
+                  },
+                  "status": {
+                    "type": "NUMBER",
+                    "required": false,
+                    "displayName": "Status",
+                    "defaultValue": 200
+                  },
+                  "headers": {
+                    "type": "OBJECT",
+                    "required": false,
+                    "displayName": "Headers"
+                  }
+                }
+              },
+              "respond": {
+                "type": "MANUAL"
+              },
+              "responseType": {
+                "type": "MANUAL"
+              }
+            },
+            "errorHandlingOptions": {
+              "retryOnFailure": {
+                "value": false
+              },
+              "continueOnFailure": {
+                "value": false
+              }
+            }
+          },
+          "displayName": "Return Response"
+        },
+        "displayName": "Tally Connection"
+      }
+    },
+    "valid": true,
+    "agentIds": [],
+    "connectionIds": [],
+    "schemaVersion": "7"
+  },
+  "blogUrl": ""
+}

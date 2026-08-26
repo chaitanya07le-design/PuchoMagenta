@@ -1,0 +1,157 @@
+{
+  "created": "1787060000000",
+  "updated": "1787060000000",
+  "name": "WF-9 Inventory Health Analyzer",
+  "description": "Analyzes inventory health from Tally ERP (Windows) using template 144. Returns closing stock summary with health scores, slow-moving items, and stockout risks. Triggered via webhook.",
+  "tags": ["tally", "inventory", "health", "stock"],
+  "pieces": [
+    "@puchoaistudio/tool-webhook",
+    "@puchoaistudio/tool-tallyconnection",
+    "@puchoaistudio/tool-llm-ai"
+  ],
+  "template": {
+    "displayName": "WF-9 Inventory Health Analyzer",
+    "trigger": {
+      "name": "trigger",
+      "valid": true,
+      "displayName": "Catch Webhook",
+      "type": "TOOL_TRIGGER",
+      "settings": {
+        "pieceName": "@puchoaistudio/tool-webhook",
+        "pieceVersion": "^2.0.4",
+        "triggerName": "catch_webhook",
+        "input": {
+          "authType": "none",
+          "authFields": {}
+        },
+        "propertySettings": {
+          "authType": { "type": "MANUAL" },
+          "authFields": { "type": "MANUAL", "schema": {} },
+          "liveMarkdown": { "type": "MANUAL" },
+          "syncMarkdown": { "type": "MANUAL" },
+          "testMarkdown": { "type": "MANUAL" }
+        },
+        "sampleData": {}
+      },
+      "nextAction": {
+        "name": "step_1",
+        "type": "PIECE",
+        "valid": true,
+        "skip": false,
+        "displayName": "Ask Tally - Closing Stock",
+        "settings": {
+          "input": {
+            "template": 144,
+            "variables": {},
+            "tallyconnection": ""
+          },
+          "pieceName": "@puchoaistudio/tool-tallyconnection",
+          "actionName": "ask_tally_template",
+          "sampleData": {},
+          "pieceVersion": "^2.1.5",
+          "propertySettings": {
+            "template": { "type": "MANUAL" },
+            "variables": { "type": "MANUAL", "schema": {} },
+            "tallyconnection": { "type": "MANUAL" }
+          },
+          "errorHandlingOptions": {
+            "retryOnFailure": { "value": false },
+            "continueOnFailure": { "value": false }
+          }
+        },
+        "nextAction": {
+          "name": "step_2",
+          "skip": false,
+          "type": "PIECE",
+          "valid": true,
+          "displayName": "AI - Analyze Inventory Health",
+          "settings": {
+            "input": {
+              "model": "{\"modelValue\":\"openai/gpt-5-mini\",\"providerName\":\"OpenRouter\"}",
+              "query": "Analyze closing stock data and assess inventory health. Return STRICT JSON (no markdown):\n{\n  \"items\": [\n    {\n      \"item_name\": string,\n      \"location\": string,\n      \"closing_qty\": number,\n      \"closing_value\": number,\n      \"health_status\": \"healthy\" | \"overstocked\" | \"understocked\" | \"critical\",\n      \"days_of_stock\": number,\n      \"movement_rate\": \"fast\" | \"medium\" | \"slow\" | \"dead\",\n      \"reorder_recommendation\": string,\n      \"risk_score\": number (0-100)\n    }\n  ],\n  \"summary\": {\n    \"total_items\": number,\n    \"total_value\": number,\n    \"healthy_count\": number,\n    \"overstocked_count\": number,\n    \"understocked_count\": number,\n    \"critical_count\": number,\n    \"dead_stock_value\": number\n  }\n}\n\nClosing Stock Data:\n{{step_1['content']}}",
+              "temperature": 0.2,
+              "puchoModelKey": "openai/gpt-5-mini",
+              "puchoProviderName": "OpenRouter"
+            },
+            "pieceName": "@puchoaistudio/tool-llm-ai",
+            "actionName": "askLlm",
+            "sampleData": {},
+            "pieceVersion": "^2.1.1",
+            "propertySettings": {
+              "model": { "type": "MANUAL" },
+              "query": { "type": "MANUAL" },
+              "maxTokens": { "type": "MANUAL" },
+              "temperature": { "type": "MANUAL" },
+              "maxTokensNote": { "type": "MANUAL" },
+              "puchoModelKey": { "type": "MANUAL" },
+              "puchoProviderName": { "type": "MANUAL" }
+            },
+            "errorHandlingOptions": {
+              "retryOnFailure": { "value": true },
+              "continueOnFailure": { "value": false }
+            }
+          },
+          "nextAction": {
+            "name": "step_3",
+            "skip": false,
+            "type": "CODE",
+            "valid": true,
+            "displayName": "Parse AI Output",
+            "settings": {
+              "input": {
+                "llmOutput": "{{step_2['data']['response']}}"
+              },
+              "sourceCode": {
+                "code": "export const code = async (inputs) => {\n  const text = inputs.llmOutput || \"\";\n  const jsonMatch = text.match(/\\{[\\s\\S]*\\}|\\[[\\s\\S]*\\]/);\n  const jsonString = jsonMatch ? jsonMatch[0] : text;\n  let parsed;\n  try {\n    parsed = JSON.parse(jsonString);\n  } catch (e) {\n    return { error: \"Failed to parse AI output\", raw: text };\n  }\n  parsed.generated_at = new Date().toISOString();\n  parsed.workflow = 'WF-9';\n  return parsed;\n};",
+                "packageJson": "{}"
+              },
+              "sampleData": {},
+              "propertySettings": {
+                "llmOutput": { "type": "MANUAL" }
+              },
+              "errorHandlingOptions": {
+                "retryOnFailure": { "value": false },
+                "continueOnFailure": { "value": false }
+              }
+            },
+            "nextAction": {
+              "name": "step_4",
+              "skip": false,
+              "type": "PIECE",
+              "valid": true,
+              "displayName": "Return Response",
+              "settings": {
+                "input": {
+                  "responseType": "json",
+                  "fields": {
+                    "body": "{{step_3}}",
+                    "status": 200
+                  }
+                },
+                "pieceName": "@puchoaistudio/tool-webhook",
+                "actionName": "return_response",
+                "sampleData": {},
+                "pieceVersion": "^2.0.4",
+                "propertySettings": {
+                  "responseType": { "type": "MANUAL" },
+                  "fields": { "type": "MANUAL", "schema": {} },
+                  "respond": { "type": "MANUAL" }
+                },
+                "errorHandlingOptions": {
+                  "retryOnFailure": { "value": false },
+                  "continueOnFailure": { "value": false }
+                }
+              },
+              "nextAction": null
+            }
+          }
+        }
+      }
+    },
+    "valid": true,
+    "agentIds": [],
+    "connectionIds": [],
+    "schemaVersion": "7"
+  },
+  "blogUrl": ""
+}

@@ -1,0 +1,129 @@
+{
+  "created": "1787060000000",
+  "updated": "1787060000000",
+  "name": "WF-6 AI Task Router",
+  "description": "Intelligently routes incoming tasks using AI. Accepts raw task data via webhook, categorizes by type and priority, assigns to appropriate teams, and returns routed tasks. No Tally dependency.",
+  "tags": ["tasks", "ai", "routing", "automation"],
+  "pieces": [
+    "@puchoaistudio/tool-webhook",
+    "@puchoaistudio/tool-llm-ai"
+  ],
+  "template": {
+    "displayName": "WF-6 AI Task Router",
+    "trigger": {
+      "name": "trigger",
+      "valid": true,
+      "displayName": "Catch Webhook",
+      "type": "TOOL_TRIGGER",
+      "settings": {
+        "pieceName": "@puchoaistudio/tool-webhook",
+        "pieceVersion": "^2.0.4",
+        "triggerName": "catch_webhook",
+        "input": {
+          "authType": "none",
+          "authFields": {}
+        },
+        "propertySettings": {
+          "authType": { "type": "MANUAL" },
+          "authFields": { "type": "MANUAL", "schema": {} },
+          "liveMarkdown": { "type": "MANUAL" },
+          "syncMarkdown": { "type": "MANUAL" },
+          "testMarkdown": { "type": "MANUAL" }
+        },
+        "sampleData": {}
+      },
+      "nextAction": {
+        "name": "step_1",
+        "skip": false,
+        "type": "PIECE",
+        "valid": true,
+        "displayName": "AI - Route Task",
+        "settings": {
+          "input": {
+            "model": "{\"modelValue\":\"openai/gpt-5-mini\",\"providerName\":\"OpenRouter\"}",
+            "query": "You are a task routing AI. Analyze this task and determine the best routing. Return STRICT JSON (no markdown):\n{\n  \"task_type\": \"collection\" | \"dispatch\" | \"follow_up\" | \"sales\" | \"inventory\" | \"compliance\",\n  \"priority\": number (1-5, 1=urgent),\n  \"assigned_team\": string,\n  \"escalation_level\": number (0-3),\n  \"estimated_effort\": \"low\" | \"medium\" | \"high\",\n  \"sla_hours\": number,\n  \"auto_actions\": [string],\n  \"reasoning\": string\n}\n\nTask Data:\n{{trigger['body']}}",
+            "temperature": 0.2,
+            "puchoModelKey": "openai/gpt-5-mini",
+            "puchoProviderName": "OpenRouter"
+          },
+          "pieceName": "@puchoaistudio/tool-llm-ai",
+          "actionName": "askLlm",
+          "sampleData": {},
+          "pieceVersion": "^2.1.1",
+          "propertySettings": {
+            "model": { "type": "MANUAL" },
+            "query": { "type": "MANUAL" },
+            "maxTokens": { "type": "MANUAL" },
+            "temperature": { "type": "MANUAL" },
+            "maxTokensNote": { "type": "MANUAL" },
+            "puchoModelKey": { "type": "MANUAL" },
+            "puchoProviderName": { "type": "MANUAL" }
+          },
+          "errorHandlingOptions": {
+            "retryOnFailure": { "value": true },
+            "continueOnFailure": { "value": false }
+          }
+        },
+        "nextAction": {
+          "name": "step_2",
+          "skip": false,
+          "type": "CODE",
+          "valid": true,
+          "displayName": "Parse Route Output",
+          "settings": {
+            "input": {
+              "llmOutput": "{{step_1['data']['response']}}"
+            },
+            "sourceCode": {
+              "code": "export const code = async (inputs) => {\n  const text = inputs.llmOutput || \"\";\n  const jsonMatch = text.match(/\\{[\\s\\S]*\\}|\\[[\\s\\S]*\\]/);\n  const jsonString = jsonMatch ? jsonMatch[0] : text;\n  let parsed;\n  try {\n    parsed = JSON.parse(jsonString);\n  } catch (e) {\n    return { error: \"Failed to parse AI route\", raw: text };\n  }\n  parsed.routed_at = new Date().toISOString();\n  parsed.workflow = 'WF-6';\n  return parsed;\n};",
+              "packageJson": "{}"
+            },
+            "sampleData": {},
+            "propertySettings": {
+              "llmOutput": { "type": "MANUAL" }
+            },
+            "errorHandlingOptions": {
+              "retryOnFailure": { "value": false },
+              "continueOnFailure": { "value": false }
+            }
+          },
+          "nextAction": {
+            "name": "step_3",
+            "skip": false,
+            "type": "PIECE",
+            "valid": true,
+            "displayName": "Return Routed Task",
+            "settings": {
+              "input": {
+                "responseType": "json",
+                "fields": {
+                  "body": "{{step_2}}",
+                  "status": 200
+                }
+              },
+              "pieceName": "@puchoaistudio/tool-webhook",
+              "actionName": "return_response",
+              "sampleData": {},
+              "pieceVersion": "^2.0.4",
+              "propertySettings": {
+                "responseType": { "type": "MANUAL" },
+                "fields": { "type": "MANUAL", "schema": {} },
+                "respond": { "type": "MANUAL" }
+              },
+              "errorHandlingOptions": {
+                "retryOnFailure": { "value": false },
+                "continueOnFailure": { "value": false }
+              }
+            },
+            "nextAction": null
+          }
+        }
+      }
+    },
+    "valid": true,
+    "agentIds": [],
+    "connectionIds": [],
+    "schemaVersion": "7"
+  },
+  "blogUrl": ""
+}

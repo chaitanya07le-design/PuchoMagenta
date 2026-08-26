@@ -1,0 +1,157 @@
+{
+  "created": "1787060000000",
+  "updated": "1787060000000",
+  "name": "WF-5 Payment Follow-up Generator",
+  "description": "Generates payment follow-up reminders from Tally ERP (Windows) pending payments using template 104. Uses AI to craft personalized messages for email and WhatsApp. Triggered via webhook.",
+  "tags": ["tally", "payments", "reminders", "follow-up"],
+  "pieces": [
+    "@puchoaistudio/tool-webhook",
+    "@puchoaistudio/tool-tallyconnection",
+    "@puchoaistudio/tool-llm-ai"
+  ],
+  "template": {
+    "displayName": "WF-5 Payment Follow-up Generator",
+    "trigger": {
+      "name": "trigger",
+      "valid": true,
+      "displayName": "Catch Webhook",
+      "type": "TOOL_TRIGGER",
+      "settings": {
+        "pieceName": "@puchoaistudio/tool-webhook",
+        "pieceVersion": "^2.0.4",
+        "triggerName": "catch_webhook",
+        "input": {
+          "authType": "none",
+          "authFields": {}
+        },
+        "propertySettings": {
+          "authType": { "type": "MANUAL" },
+          "authFields": { "type": "MANUAL", "schema": {} },
+          "liveMarkdown": { "type": "MANUAL" },
+          "syncMarkdown": { "type": "MANUAL" },
+          "testMarkdown": { "type": "MANUAL" }
+        },
+        "sampleData": {}
+      },
+      "nextAction": {
+        "name": "step_1",
+        "type": "PIECE",
+        "valid": true,
+        "skip": false,
+        "displayName": "Ask Tally - Pending Payments",
+        "settings": {
+          "input": {
+            "template": 104,
+            "variables": {},
+            "tallyconnection": ""
+          },
+          "pieceName": "@puchoaistudio/tool-tallyconnection",
+          "actionName": "ask_tally_template",
+          "sampleData": {},
+          "pieceVersion": "^2.1.5",
+          "propertySettings": {
+            "template": { "type": "MANUAL" },
+            "variables": { "type": "MANUAL", "schema": {} },
+            "tallyconnection": { "type": "MANUAL" }
+          },
+          "errorHandlingOptions": {
+            "retryOnFailure": { "value": false },
+            "continueOnFailure": { "value": false }
+          }
+        },
+        "nextAction": {
+          "name": "step_2",
+          "skip": false,
+          "type": "PIECE",
+          "valid": true,
+          "displayName": "AI - Generate Payment Reminders",
+          "settings": {
+            "input": {
+              "model": "{\"modelValue\":\"openai/gpt-5-mini\",\"providerName\":\"OpenRouter\"}",
+              "query": "Analyze pending payments and generate personalized follow-up reminders. Return STRICT JSON (no markdown):\n{\n  \"reminders\": [\n    {\n      \"customer_name\": string,\n      \"amount_due\": number,\n      \"overdue_days\": number,\n      \"priority\": \"critical\" | \"high\" | \"medium\" | \"low\",\n      \"email_subject\": string,\n      \"email_body\": string,\n      \"whatsapp_message\": string,\n      \"suggested_channel\": \"email\" | \"whatsapp\" | \"both\"\n    }\n  ],\n  \"summary\": {\n    \"total_due\": number,\n    \"total_customers\": number,\n    \"critical_count\": number\n  }\n}\n\nRules:\n- Critical (>90d): firm but polite, mention escalation\n- High (60-90d): urgent, mention interest accrual\n- Medium (30-60d): friendly reminder\n- Low (<30d): gentle nudge\n\nPending Payments:\n{{step_1['content']}}",
+              "temperature": 0.3,
+              "puchoModelKey": "openai/gpt-5-mini",
+              "puchoProviderName": "OpenRouter"
+            },
+            "pieceName": "@puchoaistudio/tool-llm-ai",
+            "actionName": "askLlm",
+            "sampleData": {},
+            "pieceVersion": "^2.1.1",
+            "propertySettings": {
+              "model": { "type": "MANUAL" },
+              "query": { "type": "MANUAL" },
+              "maxTokens": { "type": "MANUAL" },
+              "temperature": { "type": "MANUAL" },
+              "maxTokensNote": { "type": "MANUAL" },
+              "puchoModelKey": { "type": "MANUAL" },
+              "puchoProviderName": { "type": "MANUAL" }
+            },
+            "errorHandlingOptions": {
+              "retryOnFailure": { "value": true },
+              "continueOnFailure": { "value": false }
+            }
+          },
+          "nextAction": {
+            "name": "step_3",
+            "skip": false,
+            "type": "CODE",
+            "valid": true,
+            "displayName": "Parse AI Output",
+            "settings": {
+              "input": {
+                "llmOutput": "{{step_2['data']['response']}}"
+              },
+              "sourceCode": {
+                "code": "export const code = async (inputs) => {\n  const text = inputs.llmOutput || \"\";\n  const jsonMatch = text.match(/\\{[\\s\\S]*\\}|\\[[\\s\\S]*\\]/);\n  const jsonString = jsonMatch ? jsonMatch[0] : text;\n  let parsed;\n  try {\n    parsed = JSON.parse(jsonString);\n  } catch (e) {\n    return { error: \"Failed to parse AI output\", raw: text };\n  }\n  parsed.generated_at = new Date().toISOString();\n  parsed.workflow = 'WF-5';\n  return parsed;\n};",
+                "packageJson": "{}"
+              },
+              "sampleData": {},
+              "propertySettings": {
+                "llmOutput": { "type": "MANUAL" }
+              },
+              "errorHandlingOptions": {
+                "retryOnFailure": { "value": false },
+                "continueOnFailure": { "value": false }
+              }
+            },
+            "nextAction": {
+              "name": "step_4",
+              "skip": false,
+              "type": "PIECE",
+              "valid": true,
+              "displayName": "Return Response",
+              "settings": {
+                "input": {
+                  "responseType": "json",
+                  "fields": {
+                    "body": "{{step_3}}",
+                    "status": 200
+                  }
+                },
+                "pieceName": "@puchoaistudio/tool-webhook",
+                "actionName": "return_response",
+                "sampleData": {},
+                "pieceVersion": "^2.0.4",
+                "propertySettings": {
+                  "responseType": { "type": "MANUAL" },
+                  "fields": { "type": "MANUAL", "schema": {} },
+                  "respond": { "type": "MANUAL" }
+                },
+                "errorHandlingOptions": {
+                  "retryOnFailure": { "value": false },
+                  "continueOnFailure": { "value": false }
+                }
+              },
+              "nextAction": null
+            }
+          }
+        }
+      }
+    },
+    "valid": true,
+    "agentIds": [],
+    "connectionIds": [],
+    "schemaVersion": "7"
+  },
+  "blogUrl": ""
+}

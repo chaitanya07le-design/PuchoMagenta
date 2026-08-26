@@ -1,0 +1,123 @@
+{
+  "created": "1787060000000",
+  "updated": "1787060000000",
+  "name": "WF-1 Tally Receivables Sync",
+  "description": "Syncs receivables aging data from Tally ERP (Windows) using template 136. Returns full aging report per party with outstanding amounts, due dates, and overdue days. Triggered via webhook.",
+  "tags": ["tally", "accounts", "receivables", "sync"],
+  "pieces": [
+    "@puchoaistudio/tool-webhook",
+    "@puchoaistudio/tool-tallyconnection"
+  ],
+  "template": {
+    "displayName": "WF-1 Tally Receivables Sync",
+    "trigger": {
+      "name": "trigger",
+      "valid": true,
+      "displayName": "Catch Webhook",
+      "type": "TOOL_TRIGGER",
+      "settings": {
+        "pieceName": "@puchoaistudio/tool-webhook",
+        "pieceVersion": "^2.0.4",
+        "triggerName": "catch_webhook",
+        "input": {
+          "authType": "none",
+          "authFields": {}
+        },
+        "propertySettings": {
+          "authType": { "type": "MANUAL" },
+          "authFields": { "type": "MANUAL", "schema": {} },
+          "liveMarkdown": { "type": "MANUAL" },
+          "syncMarkdown": { "type": "MANUAL" },
+          "testMarkdown": { "type": "MANUAL" }
+        },
+        "sampleData": {}
+      },
+      "nextAction": {
+        "name": "step_1",
+        "type": "PIECE",
+        "valid": true,
+        "skip": false,
+        "displayName": "Ask Tally - Full Receivables Aging",
+        "settings": {
+          "input": {
+            "template": 136,
+            "variables": {},
+            "tallyconnection": ""
+          },
+          "pieceName": "@puchoaistudio/tool-tallyconnection",
+          "actionName": "ask_tally_template",
+          "sampleData": {},
+          "pieceVersion": "^2.1.5",
+          "propertySettings": {
+            "template": { "type": "MANUAL" },
+            "variables": { "type": "MANUAL", "schema": {} },
+            "tallyconnection": { "type": "MANUAL" }
+          },
+          "errorHandlingOptions": {
+            "retryOnFailure": { "value": false },
+            "continueOnFailure": { "value": false }
+          }
+        },
+        "nextAction": {
+          "name": "step_2",
+          "skip": false,
+          "type": "CODE",
+          "valid": true,
+          "displayName": "Parse & Structure Aging Data",
+          "settings": {
+            "input": {
+              "rawData": "{{step_1['content']}}"
+            },
+            "sourceCode": {
+              "code": "export const code = async (inputs) => {\n  const raw = inputs.rawData || '[]';\n  let data = [];\n  try {\n    const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;\n    if (Array.isArray(parsed) && parsed.length > 0 && parsed[0]['Json Agg']) {\n      data = JSON.parse(parsed[0]['Json Agg']);\n    } else {\n      data = Array.isArray(parsed) ? parsed : [parsed];\n    }\n  } catch (e) { data = []; }\n\n  const getNum = (v) => parseFloat(String(v || '0').replace(/[^0-9.-]/g, '')) || 0;\n  const receivables = (Array.isArray(data) ? data : []).map(r => ({\n    party_name: r.party_name || r.party || r.name || 'Unknown',\n    total_outstanding: getNum(r.total_pending_amount || r.total_outstanding_inr || r.amount),\n    overdue_days: parseInt(r.max_overdue_days || r.days_overdue || r.days || '0'),\n    bills: r.bills || r.invoices || []\n  }));\n\n  return {\n    receivables: receivables,\n    summary: {\n      total_count: receivables.length,\n      total_amount: receivables.reduce((s, r) => s + r.total_outstanding, 0),\n      overdue_30: receivables.filter(r => r.overdue_days >= 0 && r.overdue_days <= 30).length,\n      overdue_31_60: receivables.filter(r => r.overdue_days > 30 && r.overdue_days <= 60).length,\n      overdue_61_90: receivables.filter(r => r.overdue_days > 60 && r.overdue_days <= 90).length,\n      overdue_90_plus: receivables.filter(r => r.overdue_days > 90).length\n    },\n    synced_at: new Date().toISOString(),\n    workflow: 'WF-1'\n  };\n};",
+              "packageJson": "{}"
+            },
+            "sampleData": {},
+            "propertySettings": {
+              "rawData": { "type": "MANUAL" }
+            },
+            "errorHandlingOptions": {
+              "retryOnFailure": { "value": false },
+              "continueOnFailure": { "value": false }
+            }
+          },
+          "nextAction": {
+            "name": "step_3",
+            "skip": false,
+            "type": "PIECE",
+            "valid": true,
+            "displayName": "Return Response",
+            "settings": {
+              "input": {
+                "responseType": "json",
+                "fields": {
+                  "body": "{{step_2}}",
+                  "status": 200
+                }
+              },
+              "pieceName": "@puchoaistudio/tool-webhook",
+              "actionName": "return_response",
+              "sampleData": {},
+              "pieceVersion": "^2.0.4",
+              "propertySettings": {
+                "responseType": { "type": "MANUAL" },
+                "fields": { "type": "MANUAL", "schema": {} },
+                "respond": { "type": "MANUAL" }
+              },
+              "errorHandlingOptions": {
+                "retryOnFailure": { "value": false },
+                "continueOnFailure": { "value": false }
+              }
+            },
+            "nextAction": null
+          }
+        }
+      }
+    },
+    "valid": true,
+    "agentIds": [],
+    "connectionIds": [],
+    "schemaVersion": "7"
+  },
+  "blogUrl": ""
+}

@@ -1,0 +1,123 @@
+{
+  "created": "1787060000000",
+  "updated": "1787060000000",
+  "name": "WF-3 Sales Register Sync",
+  "description": "Syncs sales register data from Tally ERP (Windows) using template 45. Returns sales invoices with party details, ledger info, and amounts. Triggered via webhook.",
+  "tags": ["tally", "sales", "sync", "register"],
+  "pieces": [
+    "@puchoaistudio/tool-webhook",
+    "@puchoaistudio/tool-tallyconnection"
+  ],
+  "template": {
+    "displayName": "WF-3 Sales Register Sync",
+    "trigger": {
+      "name": "trigger",
+      "valid": true,
+      "displayName": "Catch Webhook",
+      "type": "TOOL_TRIGGER",
+      "settings": {
+        "pieceName": "@puchoaistudio/tool-webhook",
+        "pieceVersion": "^2.0.4",
+        "triggerName": "catch_webhook",
+        "input": {
+          "authType": "none",
+          "authFields": {}
+        },
+        "propertySettings": {
+          "authType": { "type": "MANUAL" },
+          "authFields": { "type": "MANUAL", "schema": {} },
+          "liveMarkdown": { "type": "MANUAL" },
+          "syncMarkdown": { "type": "MANUAL" },
+          "testMarkdown": { "type": "MANUAL" }
+        },
+        "sampleData": {}
+      },
+      "nextAction": {
+        "name": "step_1",
+        "type": "PIECE",
+        "valid": true,
+        "skip": false,
+        "displayName": "Ask Tally - Sales Register",
+        "settings": {
+          "input": {
+            "template": 45,
+            "variables": {},
+            "tallyconnection": ""
+          },
+          "pieceName": "@puchoaistudio/tool-tallyconnection",
+          "actionName": "ask_tally_template",
+          "sampleData": {},
+          "pieceVersion": "^2.1.5",
+          "propertySettings": {
+            "template": { "type": "MANUAL" },
+            "variables": { "type": "MANUAL", "schema": {} },
+            "tallyconnection": { "type": "MANUAL" }
+          },
+          "errorHandlingOptions": {
+            "retryOnFailure": { "value": false },
+            "continueOnFailure": { "value": false }
+          }
+        },
+        "nextAction": {
+          "name": "step_2",
+          "skip": false,
+          "type": "CODE",
+          "valid": true,
+          "displayName": "Parse Sales Register",
+          "settings": {
+            "input": {
+              "rawData": "{{step_1['content']}}"
+            },
+            "sourceCode": {
+              "code": "export const code = async (inputs) => {\n  const raw = inputs.rawData || '[]';\n  let data = [];\n  try {\n    const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;\n    if (Array.isArray(parsed) && parsed.length > 0 && parsed[0]['Json Agg']) {\n      data = JSON.parse(parsed[0]['Json Agg']);\n    } else {\n      data = Array.isArray(parsed) ? parsed : [parsed];\n    }\n  } catch (e) { data = []; }\n\n  const getNum = (v) => parseFloat(String(v || '0').replace(/[^0-9.-]/g, '')) || 0;\n  const invoices = (Array.isArray(data) ? data : []).map(s => ({\n    invoice_no: s.invoice_no || s.voucher_no || s.bill_no || '',\n    invoice_date: s.invoice_date || s.date || '',\n    party_name: s.party_name || s.party || s.customer_name || 'Unknown',\n    ledger_name: s.ledger_name || s.ledger || '',\n    amount: getNum(s.amount || s.total_amount || s.grand_total),\n    tax_amount: getNum(s.tax_amount || s.gst_amount || 0),\n    status: s.status || ''\n  }));\n\n  return {\n    invoices: invoices,\n    summary: {\n      total_count: invoices.length,\n      total_amount: invoices.reduce((s, i) => s + i.amount, 0),\n      total_tax: invoices.reduce((s, i) => s + i.tax_amount, 0)\n    },\n    synced_at: new Date().toISOString(),\n    workflow: 'WF-3'\n  };\n};",
+              "packageJson": "{}"
+            },
+            "sampleData": {},
+            "propertySettings": {
+              "rawData": { "type": "MANUAL" }
+            },
+            "errorHandlingOptions": {
+              "retryOnFailure": { "value": false },
+              "continueOnFailure": { "value": false }
+            }
+          },
+          "nextAction": {
+            "name": "step_3",
+            "skip": false,
+            "type": "PIECE",
+            "valid": true,
+            "displayName": "Return Response",
+            "settings": {
+              "input": {
+                "responseType": "json",
+                "fields": {
+                  "body": "{{step_2}}",
+                  "status": 200
+                }
+              },
+              "pieceName": "@puchoaistudio/tool-webhook",
+              "actionName": "return_response",
+              "sampleData": {},
+              "pieceVersion": "^2.0.4",
+              "propertySettings": {
+                "responseType": { "type": "MANUAL" },
+                "fields": { "type": "MANUAL", "schema": {} },
+                "respond": { "type": "MANUAL" }
+              },
+              "errorHandlingOptions": {
+                "retryOnFailure": { "value": false },
+                "continueOnFailure": { "value": false }
+              }
+            },
+            "nextAction": null
+          }
+        }
+      }
+    },
+    "valid": true,
+    "agentIds": [],
+    "connectionIds": [],
+    "schemaVersion": "7"
+  },
+  "blogUrl": ""
+}

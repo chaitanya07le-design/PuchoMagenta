@@ -1,0 +1,157 @@
+{
+  "created": "1787060000000",
+  "updated": "1787060000000",
+  "name": "WF-2 Collection Task Generator",
+  "description": "Generates prioritized collection follow-up tasks from Tally ERP (Windows) overdue bills using template 135. Uses AI to rank customers and suggest actions. Triggered via webhook.",
+  "tags": ["tally", "tasks", "collections", "accounts"],
+  "pieces": [
+    "@puchoaistudio/tool-webhook",
+    "@puchoaistudio/tool-tallyconnection",
+    "@puchoaistudio/tool-llm-ai"
+  ],
+  "template": {
+    "displayName": "WF-2 Collection Task Generator",
+    "trigger": {
+      "name": "trigger",
+      "valid": true,
+      "displayName": "Catch Webhook",
+      "type": "TOOL_TRIGGER",
+      "settings": {
+        "pieceName": "@puchoaistudio/tool-webhook",
+        "pieceVersion": "^2.0.4",
+        "triggerName": "catch_webhook",
+        "input": {
+          "authType": "none",
+          "authFields": {}
+        },
+        "propertySettings": {
+          "authType": { "type": "MANUAL" },
+          "authFields": { "type": "MANUAL", "schema": {} },
+          "liveMarkdown": { "type": "MANUAL" },
+          "syncMarkdown": { "type": "MANUAL" },
+          "testMarkdown": { "type": "MANUAL" }
+        },
+        "sampleData": {}
+      },
+      "nextAction": {
+        "name": "step_1",
+        "type": "PIECE",
+        "valid": true,
+        "skip": false,
+        "displayName": "Ask Tally - Overdue Bills",
+        "settings": {
+          "input": {
+            "template": 135,
+            "variables": {},
+            "tallyconnection": ""
+          },
+          "pieceName": "@puchoaistudio/tool-tallyconnection",
+          "actionName": "ask_tally_template",
+          "sampleData": {},
+          "pieceVersion": "^2.1.5",
+          "propertySettings": {
+            "template": { "type": "MANUAL" },
+            "variables": { "type": "MANUAL", "schema": {} },
+            "tallyconnection": { "type": "MANUAL" }
+          },
+          "errorHandlingOptions": {
+            "retryOnFailure": { "value": false },
+            "continueOnFailure": { "value": false }
+          }
+        },
+        "nextAction": {
+          "name": "step_2",
+          "skip": false,
+          "type": "PIECE",
+          "valid": true,
+          "displayName": "AI - Generate Collection Tasks",
+          "settings": {
+            "input": {
+              "model": "{\"modelValue\":\"openai/gpt-5-mini\",\"providerName\":\"OpenRouter\"}",
+              "query": "Analyze these overdue bills and generate prioritized collection tasks. Return STRICT JSON (no markdown):\n{\n  \"tasks\": [\n    {\n      \"customer_name\": string,\n      \"bill_no\": string,\n      \"amount\": number,\n      \"overdue_days\": number,\n      \"priority\": number (1-5, 1=critical >90d, 2=high 60-90d, 3=medium 30-60d, 4=low 0-30d, 5=minimal),\n      \"suggested_action\": \"call\" | \"whatsapp\" | \"email\" | \"visit\",\n      \"suggested_message\": string\n    }\n  ],\n  \"summary\": {\n    \"total_overdue\": number,\n    \"critical_count\": number,\n    \"high_count\": number,\n    \"medium_count\": number,\n    \"low_count\": number\n  }\n}\n\nTally Overdue Bills Data:\n{{step_1['content']}}",
+              "temperature": 0.2,
+              "puchoModelKey": "openai/gpt-5-mini",
+              "puchoProviderName": "OpenRouter"
+            },
+            "pieceName": "@puchoaistudio/tool-llm-ai",
+            "actionName": "askLlm",
+            "sampleData": {},
+            "pieceVersion": "^2.1.1",
+            "propertySettings": {
+              "model": { "type": "MANUAL" },
+              "query": { "type": "MANUAL" },
+              "maxTokens": { "type": "MANUAL" },
+              "temperature": { "type": "MANUAL" },
+              "maxTokensNote": { "type": "MANUAL" },
+              "puchoModelKey": { "type": "MANUAL" },
+              "puchoProviderName": { "type": "MANUAL" }
+            },
+            "errorHandlingOptions": {
+              "retryOnFailure": { "value": true },
+              "continueOnFailure": { "value": false }
+            }
+          },
+          "nextAction": {
+            "name": "step_3",
+            "skip": false,
+            "type": "CODE",
+            "valid": true,
+            "displayName": "Parse AI Output",
+            "settings": {
+              "input": {
+                "llmOutput": "{{step_2['data']['response']}}"
+              },
+              "sourceCode": {
+                "code": "export const code = async (inputs) => {\n  const text = inputs.llmOutput || \"\";\n  const jsonMatch = text.match(/\\{[\\s\\S]*\\}|\\[[\\s\\S]*\\]/);\n  const jsonString = jsonMatch ? jsonMatch[0] : text;\n  let parsed;\n  try {\n    parsed = JSON.parse(jsonString);\n  } catch (e) {\n    return { error: \"Failed to parse AI output\", raw: text };\n  }\n  parsed.generated_at = new Date().toISOString();\n  parsed.workflow = 'WF-2';\n  return parsed;\n};",
+                "packageJson": "{}"
+              },
+              "sampleData": {},
+              "propertySettings": {
+                "llmOutput": { "type": "MANUAL" }
+              },
+              "errorHandlingOptions": {
+                "retryOnFailure": { "value": false },
+                "continueOnFailure": { "value": false }
+              }
+            },
+            "nextAction": {
+              "name": "step_4",
+              "skip": false,
+              "type": "PIECE",
+              "valid": true,
+              "displayName": "Return Response",
+              "settings": {
+                "input": {
+                  "responseType": "json",
+                  "fields": {
+                    "body": "{{step_3}}",
+                    "status": 200
+                  }
+                },
+                "pieceName": "@puchoaistudio/tool-webhook",
+                "actionName": "return_response",
+                "sampleData": {},
+                "pieceVersion": "^2.0.4",
+                "propertySettings": {
+                  "responseType": { "type": "MANUAL" },
+                  "fields": { "type": "MANUAL", "schema": {} },
+                  "respond": { "type": "MANUAL" }
+                },
+                "errorHandlingOptions": {
+                  "retryOnFailure": { "value": false },
+                  "continueOnFailure": { "value": false }
+                }
+              },
+              "nextAction": null
+            }
+          }
+        }
+      }
+    },
+    "valid": true,
+    "agentIds": [],
+    "connectionIds": [],
+    "schemaVersion": "7"
+  },
+  "blogUrl": ""
+}

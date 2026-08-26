@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/jpeg" href="/favicon.jpeg" />
+    <link rel="apple-touch-icon" href="/favicon.jpeg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>PuchoXBI — Tally-Powered Business Intelligence</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script type="module" crossorigin src="/assets/index-C0dP-Uwz.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-DUVYf7VY.css">
+  </head>
+  <body class="bg-brand-bg text-brand-text font-sans antialiased">
+    <div id="root"></div>
+    <div id="error-diagnostic" style="display:none;padding:20px;background:#fee2e2;color:#991b1b;font-family:monospace;font-size:14px;position:fixed;top:0;left:0;right:0;z-index:99999;border-bottom:3px solid #dc2626;"></div>
+    <script>
+      window.onerror = function(msg, src, line, col, err) {
+        var d = document.getElementById('error-diagnostic');
+        d.style.display = 'block';
+        d.innerHTML = '<strong>ERROR:</strong> ' + msg + '<br><small>' + src + ':' + line + ':' + col + '</small><br><pre style="font-size:11px;margin-top:4px;white-space:pre-wrap">' + (err && err.stack ? err.stack : '') + '</pre>';
+      };
+      window.addEventListener('unhandledrejection', function(e) {
+        var d = document.getElementById('error-diagnostic');
+        d.style.display = 'block';
+        d.innerHTML = '<strong>PROMISE ERROR:</strong> ' + e.reason + '<br><pre style="font-size:11px;margin-top:4px;white-space:pre-wrap">' + (e.reason && e.reason.stack ? e.reason.stack : '') + '</pre>';
+      });
+    </script>
+  </body>
+</html>

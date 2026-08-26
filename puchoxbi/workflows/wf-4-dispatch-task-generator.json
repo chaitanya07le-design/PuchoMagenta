@@ -1,0 +1,157 @@
+{
+  "created": "1787060000000",
+  "updated": "1787060000000",
+  "name": "WF-4 Dispatch Task Generator",
+  "description": "Generates dispatch tasks from Tally ERP (Windows) stock movement data using template 46. Identifies items awaiting dispatch and creates prioritized dispatch tasks. Triggered via webhook.",
+  "tags": ["tally", "tasks", "dispatch", "inventory"],
+  "pieces": [
+    "@puchoaistudio/tool-webhook",
+    "@puchoaistudio/tool-tallyconnection",
+    "@puchoaistudio/tool-llm-ai"
+  ],
+  "template": {
+    "displayName": "WF-4 Dispatch Task Generator",
+    "trigger": {
+      "name": "trigger",
+      "valid": true,
+      "displayName": "Catch Webhook",
+      "type": "TOOL_TRIGGER",
+      "settings": {
+        "pieceName": "@puchoaistudio/tool-webhook",
+        "pieceVersion": "^2.0.4",
+        "triggerName": "catch_webhook",
+        "input": {
+          "authType": "none",
+          "authFields": {}
+        },
+        "propertySettings": {
+          "authType": { "type": "MANUAL" },
+          "authFields": { "type": "MANUAL", "schema": {} },
+          "liveMarkdown": { "type": "MANUAL" },
+          "syncMarkdown": { "type": "MANUAL" },
+          "testMarkdown": { "type": "MANUAL" }
+        },
+        "sampleData": {}
+      },
+      "nextAction": {
+        "name": "step_1",
+        "type": "PIECE",
+        "valid": true,
+        "skip": false,
+        "displayName": "Ask Tally - Stock Movements",
+        "settings": {
+          "input": {
+            "template": 46,
+            "variables": {},
+            "tallyconnection": ""
+          },
+          "pieceName": "@puchoaistudio/tool-tallyconnection",
+          "actionName": "ask_tally_template",
+          "sampleData": {},
+          "pieceVersion": "^2.1.5",
+          "propertySettings": {
+            "template": { "type": "MANUAL" },
+            "variables": { "type": "MANUAL", "schema": {} },
+            "tallyconnection": { "type": "MANUAL" }
+          },
+          "errorHandlingOptions": {
+            "retryOnFailure": { "value": false },
+            "continueOnFailure": { "value": false }
+          }
+        },
+        "nextAction": {
+          "name": "step_2",
+          "skip": false,
+          "type": "PIECE",
+          "valid": true,
+          "displayName": "AI - Generate Dispatch Tasks",
+          "settings": {
+            "input": {
+              "model": "{\"modelValue\":\"openai/gpt-5-mini\",\"providerName\":\"OpenRouter\"}",
+              "query": "Analyze stock movement data and identify items that need dispatch. Return STRICT JSON (no markdown):\n{\n  \"tasks\": [\n    {\n      \"item_name\": string,\n      \"stock_location\": string,\n      \"quantity\": number,\n      \"movement_type\": \"inward\" | \"outward\",\n      \"priority\": number (1-5),\n      \"dispatch_action\": string\n    }\n  ],\n  \"summary\": {\n    \"total_items\": number,\n    \"pending_dispatch\": number,\n    \"critical_items\": number\n  }\n}\n\nStock Movement Data:\n{{step_1['content']}}",
+              "temperature": 0.2,
+              "puchoModelKey": "openai/gpt-5-mini",
+              "puchoProviderName": "OpenRouter"
+            },
+            "pieceName": "@puchoaistudio/tool-llm-ai",
+            "actionName": "askLlm",
+            "sampleData": {},
+            "pieceVersion": "^2.1.1",
+            "propertySettings": {
+              "model": { "type": "MANUAL" },
+              "query": { "type": "MANUAL" },
+              "maxTokens": { "type": "MANUAL" },
+              "temperature": { "type": "MANUAL" },
+              "maxTokensNote": { "type": "MANUAL" },
+              "puchoModelKey": { "type": "MANUAL" },
+              "puchoProviderName": { "type": "MANUAL" }
+            },
+            "errorHandlingOptions": {
+              "retryOnFailure": { "value": true },
+              "continueOnFailure": { "value": false }
+            }
+          },
+          "nextAction": {
+            "name": "step_3",
+            "skip": false,
+            "type": "CODE",
+            "valid": true,
+            "displayName": "Parse AI Output",
+            "settings": {
+              "input": {
+                "llmOutput": "{{step_2['data']['response']}}"
+              },
+              "sourceCode": {
+                "code": "export const code = async (inputs) => {\n  const text = inputs.llmOutput || \"\";\n  const jsonMatch = text.match(/\\{[\\s\\S]*\\}|\\[[\\s\\S]*\\]/);\n  const jsonString = jsonMatch ? jsonMatch[0] : text;\n  let parsed;\n  try {\n    parsed = JSON.parse(jsonString);\n  } catch (e) {\n    return { error: \"Failed to parse AI output\", raw: text };\n  }\n  parsed.generated_at = new Date().toISOString();\n  parsed.workflow = 'WF-4';\n  return parsed;\n};",
+                "packageJson": "{}"
+              },
+              "sampleData": {},
+              "propertySettings": {
+                "llmOutput": { "type": "MANUAL" }
+              },
+              "errorHandlingOptions": {
+                "retryOnFailure": { "value": false },
+                "continueOnFailure": { "value": false }
+              }
+            },
+            "nextAction": {
+              "name": "step_4",
+              "skip": false,
+              "type": "PIECE",
+              "valid": true,
+              "displayName": "Return Response",
+              "settings": {
+                "input": {
+                  "responseType": "json",
+                  "fields": {
+                    "body": "{{step_3}}",
+                    "status": 200
+                  }
+                },
+                "pieceName": "@puchoaistudio/tool-webhook",
+                "actionName": "return_response",
+                "sampleData": {},
+                "pieceVersion": "^2.0.4",
+                "propertySettings": {
+                  "responseType": { "type": "MANUAL" },
+                  "fields": { "type": "MANUAL", "schema": {} },
+                  "respond": { "type": "MANUAL" }
+                },
+                "errorHandlingOptions": {
+                  "retryOnFailure": { "value": false },
+                  "continueOnFailure": { "value": false }
+                }
+              },
+              "nextAction": null
+            }
+          }
+        }
+      }
+    },
+    "valid": true,
+    "agentIds": [],
+    "connectionIds": [],
+    "schemaVersion": "7"
+  },
+  "blogUrl": ""
+}
