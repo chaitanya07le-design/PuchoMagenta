@@ -33,12 +33,16 @@ export const api = {
   },
   sales: {
     dashboard: (params) => request(`/sales/dashboard?${new URLSearchParams(params)}`),
+    intelligence: () => request('/sales/intelligence'),
     geo: {
       states: () => request('/sales/geo/states'),
       pincodes: () => request('/sales/geo/pincodes'),
       customers: () => request('/sales/customers-geo'),
+      customersLive: () => request('/sales/geo/customers-live'),
     },
     invoice: (id) => request(`/sales/invoices/${id}`),
+    crossSellLive: () => request('/sales/cross-sell/live'),
+    trendLabLive: () => request('/sales/trend-lab/live'),
     targets: (params) => request(`/sales/targets?${new URLSearchParams(params)}`),
     createTarget: (data) => request('/sales/targets', { method: 'POST', body: JSON.stringify(data) }),
     updateTarget: (id, data) => request(`/sales/targets/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
@@ -48,11 +52,15 @@ export const api = {
     receivables: () => request('/accounts/receivables/aging'),
     payables: () => request('/accounts/payables'),
     interest: () => request('/accounts/interest-summary'),
+    cockpitLive: () => request('/accounts/cockpit-live'),
+    receivablesLive: () => request('/accounts/receivables/live'),
+    syncTally: () => request('/accounts/receivables/sync-tally', { method: 'POST' }),
   },
   inventory: {
     dashboard: () => request('/inventory/dashboard'),
     stockMovement: () => request('/inventory/stock-movement'),
     product360: (params) => request(`/inventory/product-360?${new URLSearchParams(params)}`),
+    inventoryLive: () => request('/inventory/live'),
   },
   tasks: {
     dashboard: () => request('/tasks/dashboard'),
@@ -64,6 +72,7 @@ export const api = {
     dashboard: () => request('/customers/dashboard'),
     list: (params) => request(`/customers?${new URLSearchParams(params)}`),
     get360: (id) => request(`/customers/${id}/360`),
+    healthLive: () => request('/customers/health-live'),
   },
   reminders: {
     list: () => request('/reminders'),

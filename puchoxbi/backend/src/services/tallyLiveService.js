@@ -7,6 +7,48 @@ let currentAgentId = '6361698c-f12c-4760-9a68-b522b27b5096';
 // In-memory access token cache
 let cachedAccessToken = null;
 let tokenExpiry = 0;
+const tokenWaiters = new Set();
+
+function getTokenExpiry(accessToken) {
+  try {
+    const payload = JSON.parse(Buffer.from(accessToken.split('.')[1], 'base64url').toString('utf8'));
+    if (typeof payload.exp === 'number') return payload.exp * 1000;
+  } catch {}
+
+  // Pucho tokens are short-lived. Use a conservative fallback when no JWT expiry is available.
+  return Date.now() + 25 * 60 * 1000;
+}
+
+export function storeAccessToken(accessToken, agentId) {
+  if (typeof accessToken !== 'string' || !accessToken.trim()) {
+    throw new Error('A valid accessToken is required');
+  }
+
+  cachedAccessToken = accessToken;
+  tokenExpiry = getTokenExpiry(accessToken);
+  if (agentId) currentAgentId = agentId;
+
+  for (const resolve of tokenWaiters) resolve(cachedAccessToken);
+  tokenWaiters.clear();
+}
+
+function waitForAccessToken(timeoutMs = 12000) {
+  if (cachedAccessToken && Date.now() < tokenExpiry) {
+    return Promise.resolve(cachedAccessToken);
+  }
+
+  return new Promise((resolve, reject) => {
+    const waiter = (token) => {
+      clearTimeout(timeout);
+      resolve(token);
+    };
+    const timeout = setTimeout(() => {
+      tokenWaiters.delete(waiter);
+      reject(new Error('Timed out waiting for Tally token callback'));
+    }, timeoutMs);
+    tokenWaiters.add(waiter);
+  });
+}
 
 // ============================================================
 // ACCESS TOKEN
@@ -27,6 +69,9 @@ export async function getAccessToken() {
   const url = new URL(WEBHOOK_URL);
   url.searchParams.set('key', WEBHOOK_SECRET || 'test');
 
+  // Create the waiter first because the workflow delivers the token through the callback.
+  const callbackToken = waitForAccessToken();
+
   const response = await fetch(url.toString(), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -41,15 +86,13 @@ export async function getAccessToken() {
   const accessToken = data?.accessToken || data?.body?.accessToken || data?.step_1?.accessToken;
   const agentId = data?.agentId || data?.body?.agentId || data?.step_1?.agentId;
 
-  if (agentId) currentAgentId = agentId;
-
-  if (!accessToken) {
-    throw new Error('No accessToken in webhook response');
+  if (accessToken) {
+    storeAccessToken(accessToken, agentId);
+    return cachedAccessToken;
   }
 
-  cachedAccessToken = accessToken;
-  tokenExpiry = Date.now() + 55 * 60 * 1000;
-  return accessToken;
+  // The Pucho webhook acknowledges immediately with {}, then calls our callback route.
+  return callbackToken;
 }
 
 // ============================================================

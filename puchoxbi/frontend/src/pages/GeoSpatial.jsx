@@ -8,6 +8,7 @@ import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pi
 import { MapPin, DollarSign, Users, TrendingUp, Globe, Search, X, ArrowUpRight, ArrowDownRight, Filter, BarChart3, ChevronRight, FileText, CreditCard, Clock, Building2 } from 'lucide-react';
 import SummaryCard from '../components/shared/SummaryCard';
 import { useGlobalFilter } from '../context/GlobalFilterContext';
+import { api } from '../utils/api';
 
 /* ═══════════════════════════════════════════════════════════════════════
    DATA
@@ -123,8 +124,40 @@ export default function GeoSpatial() {
   const { isLoaded, error } = useMappls(MAP_TOKEN);
   const { scaleFactor } = useGlobalFilter();
 
-  const rawCurrentCustomers = viewMode === 'india' ? indiaCustomers : globalCustomers;
-  const currentCustomers = useMemo(() => 
+  /* ── Live Tally data ── */
+  const [liveCustomers, setLiveCustomers] = useState([]);
+  useEffect(() => {
+    api.sales.geo.customersLive()
+      .then(data => setLiveCustomers(Array.isArray(data) ? data : []))
+      .catch(() => setLiveCustomers([]));
+  }, []);
+
+  /* ── Merge live Tally data into static customers (India view only) ── */
+  const rawCurrentCustomers = useMemo(() => {
+    const base = viewMode === 'india' ? indiaCustomers : globalCustomers;
+    if (viewMode !== 'india' || liveCustomers.length === 0) return base;
+    // Build a lookup by lowercase name from live data
+    const liveMap = {};
+    liveCustomers.forEach(lc => { liveMap[lc.name.toLowerCase()] = lc; });
+    return base.map(c => {
+      const live = liveMap[c.name.toLowerCase()];
+      if (!live) return c;
+      return {
+        ...c,
+        revenue:       live.revenue       ?? c.revenue,
+        outstanding:   live.outstanding   ?? c.outstanding,
+        orders:        live.orders        ?? c.orders,
+        daysSinceBill: live.daysSinceBill ?? c.daysSinceBill,
+        health:        live.health        ?? c.health,
+        city:          live.city          ?? c.city,
+        region:        live.region        ?? c.region,
+        invoices:      live.invoices && live.invoices.length > 0 ? live.invoices : c.invoices,
+        // creditLimit and lat/lng kept from static data
+      };
+    });
+  }, [viewMode, liveCustomers]);
+
+  const currentCustomers = useMemo(() =>
     rawCurrentCustomers.map(c => ({
       ...c,
       revenue: c.revenue * scaleFactor,

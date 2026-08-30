@@ -62,6 +62,20 @@ export default function ReceivablesPage() {
     finally { setLoading(false); }
   };
 
+  const [syncing, setSyncing] = React.useState(false);
+  const syncFromTally = async () => {
+    setSyncing(true);
+    try {
+      const result = await api.accounts.syncTally();
+      message.success(`Synced ${result.synced} of ${result.total} invoices from Tally.`);
+      fetchAll();
+    } catch (e) {
+      message.error('Tally sync failed: ' + e.message);
+    } finally {
+      setSyncing(false);
+    }
+  };
+
   // --- Compute summary cards ---
   const summaryCards = useMemo(() => {
     if (!summary) return [];
@@ -279,9 +293,14 @@ export default function ReceivablesPage() {
           <h1 className="text-xl font-bold text-text-primary tracking-tight">Receivables</h1>
           <p className="text-xs text-text-tertiary">Invoice tracking, payment reminders & AI-powered collections</p>
         </div>
-        <Button icon={<History className="w-4 h-4" />} onClick={fetchAll} loading={loading} className="rounded-xl">
-          Refresh
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button icon={<History className="w-4 h-4" />} onClick={fetchAll} loading={loading} className="rounded-xl">
+            Refresh
+          </Button>
+          <Button icon={<Send className="w-4 h-4" />} onClick={syncFromTally} loading={syncing} className="rounded-xl">
+            Sync from Tally
+          </Button>
+        </div>
       </div>
 
       {/* Summary Cards */}

@@ -99,14 +99,14 @@ export default function MissionControl() {
     if (!liveData || !liveData.kpis) return MOCK_KPIS;
 
     const k = liveData.kpis;
-    const hasData = k.todaySales > 0 || k.isTotalSales || k.collectedToday > 0 || k.pendingFollowups > 0 || k.dispatchDue > 0 || k.openTasks > 0;
+    const hasData = k.todaySales > 0 || k.isTotalSales || k.collectedToday > 0 || k.isTotalCollected || k.pendingFollowups > 0 || k.dispatchDue > 0 || k.openTasks > 0;
 
     if (!hasData) return MOCK_KPIS;
 
     return [
       { icon: DollarSign, label: k.isTotalSales ? 'Total Sales' : "Today's Sales", value: formatCurrency(k.todaySales), change: null, color: 'brand', live: true, isTotal: k.isTotalSales },
       { icon: Target, label: 'Collection Target', value: formatCurrency(k.collectionTarget), change: null, color: 'blue', live: true },
-      { icon: CheckCircle, label: 'Collected Today', value: formatCurrency(k.collectedToday), change: null, color: 'green', live: true },
+      { icon: CheckCircle, label: k.isTotalCollected ? 'Total Collected' : 'Collected Today', value: formatCurrency(k.collectedToday), change: null, color: 'green', live: true, isTotal: k.isTotalCollected },
       { icon: AlertCircle, label: 'Pending Follow-ups', value: k.pendingFollowups.toString(), color: 'amber', live: true },
       { icon: Clock, label: 'Dispatch Due', value: k.dispatchDue.toString(), color: 'red', live: true },
       { icon: Users, label: 'Open Tasks', value: k.openTasks.toString(), color: 'brand', live: true },

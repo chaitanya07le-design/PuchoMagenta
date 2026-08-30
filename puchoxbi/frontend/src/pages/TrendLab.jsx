@@ -1,43 +1,54 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { Tabs, Table } from 'antd';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
-import { TrendingUp, Users, DollarSign } from 'lucide-react';
+import { TrendingUp, Users, DollarSign, Loader2 } from 'lucide-react';
 import SummaryCard from '../components/shared/SummaryCard';
 import { useGlobalFilter } from '../context/GlobalFilterContext';
-
-const rawMonthly = [
-  { month: 'Jan', revenue: 45, customers: 12, growth: 8 }, { month: 'Feb', revenue: 52, customers: 14, growth: 12 },
-  { month: 'Mar', revenue: 48, customers: 11, growth: -5 }, { month: 'Apr', revenue: 61, customers: 16, growth: 18 },
-  { month: 'May', revenue: 55, customers: 13, growth: -2 }, { month: 'Jun', revenue: 67, customers: 18, growth: 22 },
-  { month: 'Jul', revenue: 72, customers: 20, growth: 15 }, { month: 'Aug', revenue: 58, customers: 15, growth: -8 },
-  { month: 'Sep', revenue: 64, customers: 17, growth: 10 }, { month: 'Oct', revenue: 78, customers: 22, growth: 20 },
-  { month: 'Nov', revenue: 82, customers: 24, growth: 15 }, { month: 'Dec', revenue: 95, customers: 28, growth: 25 },
-];
-
-const rawQuarterly = [
-  { q: 'Q1 2025', revenue: 145, customers: 37 }, { q: 'Q2 2025', revenue: 172, customers: 44 },
-  { q: 'Q3 2025', revenue: 213, customers: 55 }, { q: 'Q4 2025', revenue: 255, customers: 74 },
-  { q: 'Q1 2026', revenue: 185, customers: 52 }, { q: 'Q2 2026', revenue: 210, customers: 60 },
-];
-
-const rawYearly = [
-  { year: '2022', revenue: 520, customers: 140 },
-  { year: '2023', revenue: 680, customers: 185 },
-  { year: '2024', revenue: 850, customers: 230 },
-  { year: '2025', revenue: 1150, customers: 310 },
-  { year: '2026', revenue: 1450, customers: 380 },
-];
+import { api } from '../utils/api';
 
 export default function TrendLab() {
   const [period, setPeriod] = useState('monthly');
   const { scaleFactor } = useGlobalFilter();
 
-  const monthly = useMemo(() => rawMonthly.map((d, i) => ({ ...d, key: i, revenue: d.revenue * scaleFactor, customers: Math.round(d.customers * scaleFactor) })), [scaleFactor]);
-  const quarterly = useMemo(() => rawQuarterly.map((d, i) => ({ ...d, key: i, revenue: d.revenue * scaleFactor, customers: Math.round(d.customers * scaleFactor) })), [scaleFactor]);
-  const yearly = useMemo(() => rawYearly.map((d, i) => ({ ...d, key: i, revenue: d.revenue * scaleFactor, customers: Math.round(d.customers * scaleFactor) })), [scaleFactor]);
+  const [rawMonthly, setRawMonthly] = useState([]);
+  const [rawQuarterly, setRawQuarterly] = useState([]);
+  const [rawYearly, setRawYearly] = useState([]);
+  const [summary, setSummary] = useState({ yoy: '0%', cagr: '0%', customerGrowth: '0%' });
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const fetchTrends = async () => {
+      try {
+        const res = await api.sales.trendLabLive();
+        if (res) {
+          if (res.monthly) setRawMonthly(res.monthly);
+          if (res.quarterly) setRawQuarterly(res.quarterly);
+          if (res.yearly) setRawYearly(res.yearly);
+          if (res.summary) setSummary(res.summary);
+        }
+      } catch (err) {
+        console.error('Failed to fetch trend lab data:', err);
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchTrends();
+  }, []);
+
+  const monthly = useMemo(() => rawMonthly.map((d, i) => ({ ...d, key: i, revenue: d.revenue * scaleFactor, customers: Math.round(d.customers * scaleFactor) })), [rawMonthly, scaleFactor]);
+  const quarterly = useMemo(() => rawQuarterly.map((d, i) => ({ ...d, key: i, revenue: d.revenue * scaleFactor, customers: Math.round(d.customers * scaleFactor) })), [rawQuarterly, scaleFactor]);
+  const yearly = useMemo(() => rawYearly.map((d, i) => ({ ...d, key: i, revenue: d.revenue * scaleFactor, customers: Math.round(d.customers * scaleFactor) })), [rawYearly, scaleFactor]);
 
   const activeData = period === 'yearly' ? yearly : period === 'quarterly' ? quarterly : monthly;
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center h-[60vh]">
+        <Loader2 className="w-8 h-8 animate-spin text-brand-500" />
+      </div>
+    );
+  }
 
   const tableCols = [
     { title: period === 'yearly' ? 'Year' : period === 'quarterly' ? 'Quarter' : 'Month', dataIndex: period === 'yearly' ? 'year' : period === 'quarterly' ? 'q' : 'month', key: 'period', className: 'text-text-primary font-medium text-xs' },
@@ -56,9 +67,9 @@ export default function TrendLab() {
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
         {[
-          { icon: TrendingUp, label: 'YoY Growth', value: '18.5%', color: 'green' },
-          { icon: DollarSign, label: 'CAGR (3Y)', value: '22.3%', color: 'brand' },
-          { icon: Users, label: 'Customer Growth', value: '12.8%', color: 'blue' },
+          { icon: TrendingUp, label: 'YoY Growth', value: summary.yoy, color: 'green' },
+          { icon: DollarSign, label: 'CAGR (3Y)', value: summary.cagr, color: 'brand' },
+          { icon: Users, label: 'Customer Growth', value: summary.customerGrowth, color: 'blue' },
         ].map((k) => (
           <motion.div key={k.label} initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
             <SummaryCard title={k.label} value={k.value} icon={k.icon} color={k.color} />

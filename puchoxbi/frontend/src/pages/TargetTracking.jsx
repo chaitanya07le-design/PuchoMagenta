@@ -38,7 +38,7 @@ const targetCols = (onEdit) => [
     title: 'Achieved',
     dataIndex: 'achieved',
     key: 'achieved',
-    render: (v) => <span className="text-text-secondary">&#8377;{(v / 100000).toFixed(1)}L</span>,
+    render: (v) => <span className="text-text-secondary">&#8377;{(v / 100000).toFixed(3)}L</span>,
   },
   {
     title: 'Achievement',
@@ -172,7 +172,7 @@ export default function TargetTracking() {
   // KPIs
   const totalTarget = scaledData.reduce((acc, curr) => acc + curr.target, 0);
   const totalAchieved = scaledData.reduce((acc, curr) => acc + curr.achieved, 0);
-  const overallPct = totalTarget > 0 ? ((totalAchieved / totalTarget) * 100).toFixed(1) : 0;
+  const overallPct = totalTarget > 0 ? ((totalAchieved / totalTarget) * 100).toFixed(4) : 0;
   const onTrack = scaledData.filter((d) => d.status === 'green').length;
   const atRisk = scaledData.filter((d) => d.status === 'yellow' || d.status === 'red').length;
   const totalGap = totalTarget - totalAchieved;

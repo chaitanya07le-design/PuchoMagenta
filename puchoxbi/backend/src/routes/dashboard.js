@@ -49,6 +49,19 @@ router.get('/', async (req, res) => {
          AND updated_at::date = CURRENT_DATE`,
       [companyId]
     );
+    let collectedToday = parseFloat(collectedResult.rows[0].collected_today) || 0;
+    let isTotalCollected = false;
+    if (collectedToday === 0) {
+      const totalCollectedRes = await query(
+        `SELECT COALESCE(SUM(paid_amount), 0) AS total_collected
+         FROM receivables
+         WHERE company_id = $1
+           AND paid_amount > 0`,
+        [companyId]
+      );
+      collectedToday = parseFloat(totalCollectedRes.rows[0].total_collected) || 0;
+      isTotalCollected = true;
+    }
 
     // Pending Follow-ups (outstanding > 0 and overdue)
     const followupResult = await query(
@@ -113,8 +126,9 @@ router.get('/', async (req, res) => {
       kpis: {
         todaySales,
         isTotalSales,
+        isTotalCollected,
         collectionTarget: parseFloat(targetResult.rows[0].collection_target) || 0,
-        collectedToday: parseFloat(collectedResult.rows[0].collected_today) || 0,
+        collectedToday,
         pendingFollowups: followupResult.rows[0].pending_followups || 0,
         dispatchDue: dispatchResult.rows[0].dispatch_due || 0,
         openTasks: tasksResult.rows[0].open_tasks || 0,
@@ -195,6 +209,16 @@ router.get('/live', async (req, res) => {
         `SELECT COALESCE(SUM(paid_amount), 0) AS collected_today FROM receivables WHERE company_id = $1 AND paid_amount > 0 AND updated_at::date = CURRENT_DATE`,
         [companyId]
       );
+      let collectedToday = parseFloat(collectedResult.rows[0].collected_today) || 0;
+      let isTotalCollected = false;
+      if (collectedToday === 0) {
+        const totalCollectedRes = await query(
+          `SELECT COALESCE(SUM(paid_amount), 0) AS total_collected FROM receivables WHERE company_id = $1 AND paid_amount > 0`,
+          [companyId]
+        );
+        collectedToday = parseFloat(totalCollectedRes.rows[0].total_collected) || 0;
+        isTotalCollected = true;
+      }
 
       const followupResult = await query(
         `SELECT COUNT(*)::int AS pending_followups FROM receivables WHERE company_id = $1 AND outstanding_amount > 0 AND overdue_days > 0`,
@@ -240,8 +264,9 @@ router.get('/live', async (req, res) => {
         kpis: {
           todaySales,
           isTotalSales,
+          isTotalCollected,
           collectionTarget: parseFloat(targetResult.rows[0].collection_target) || 0,
-          collectedToday: parseFloat(collectedResult.rows[0].collected_today) || 0,
+          collectedToday,
           pendingFollowups: followupResult.rows[0].pending_followups || 0,
           dispatchDue: dispatchResult.rows[0].dispatch_due || 0,
           openTasks: tasksResult.rows[0].open_tasks || 0,

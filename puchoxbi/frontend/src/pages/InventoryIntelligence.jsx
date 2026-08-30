@@ -1,20 +1,12 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { Table, Tabs } from 'antd';
-import { Package, TrendingDown, Clock, Activity } from 'lucide-react';
+import { Package, TrendingDown, Clock, Activity, Loader2 } from 'lucide-react';
 import SummaryCard from '../components/shared/SummaryCard';
 import { useGlobalFilter } from '../context/GlobalFilterContext';
+import { api } from '../utils/api';
 
 const itemV = { initial: { opacity: 0, y: 12 }, animate: { opacity: 1, y: 0 } };
-
-const rawInvData = [
-  { key: '1', item: 'Laptop Pro X1', brand: 'TechBrand', cat: 'Laptops', stock: 150, value: 12750000, doh: 25, status: 'Normal', movement: 6 },
-  { key: '2', item: 'Smartphone Y2', brand: 'TechBrand', cat: 'Smartphones', stock: 300, value: 13500000, doh: 30, status: 'Normal', movement: 10 },
-  { key: '3', item: 'Server Rack', brand: 'NetBrand', cat: 'Infrastructure', stock: 50, value: 3250000, doh: 180, status: 'Dead', movement: 0.3 },
-  { key: '4', item: 'Wireless Mouse', brand: 'GadgetCorp', cat: 'Accessories', stock: 800, value: 2000000, doh: 15, status: 'Fast', movement: 53 },
-  { key: '5', item: 'Network Switch', brand: 'NetBrand', cat: 'Switches', stock: 150, value: 2700000, doh: 60, status: 'Slow', movement: 2.5 },
-  { key: '6', item: 'Office Chair', brand: 'FurniPro', cat: 'Chairs', stock: 500, value: 6000000, doh: 45, status: 'Slow', movement: 11 },
-];
 
 const cols = [
   { title: 'Item', dataIndex: 'item', key: 'item', className: 'text-text-primary font-medium text-xs' },
@@ -31,10 +23,50 @@ const cols = [
 ];
 
 export default function InventoryIntelligence() {
-  const [activeFilter, setActiveFilter] = React.useState('Total Stock Value');
+  const [activeFilter, setActiveFilter] = useState('Total Stock Value');
   const { scaleFactor } = useGlobalFilter();
+  const [rawInvData, setRawInvData] = useState([]);
+  const [loading, setLoading] = useState(true);
 
-  const invData = useMemo(() => rawInvData.map(d => ({ ...d, value: d.value * scaleFactor })), [scaleFactor]);
+  useEffect(() => {
+    const fetchData = async () => {
+      try {
+        const res = await api.inventory.inventoryLive();
+        if (res && res.rows) {
+          // Map backend status to UI status for compatibility
+          const mappedRows = res.rows.map((r, i) => {
+            let status = 'Normal';
+            if (r.status === 'Overstocked') status = 'Slow';
+            if (r.status === 'Critical') status = 'Fast';
+            if (r.status === 'Out of Stock') status = 'Dead';
+            if (r.doh > 90) status = 'Dead';
+            else if (r.doh > 45) status = 'Slow';
+            else if (r.doh < 15) status = 'Fast';
+            
+            return {
+              key: String(i),
+              item: r.item,
+              brand: r.brand,
+              cat: r.cat,
+              stock: r.stock,
+              value: r.value,
+              doh: r.doh,
+              movement: r.movement,
+              status: status,
+            };
+          });
+          setRawInvData(mappedRows);
+        }
+      } catch (err) {
+        console.error('Failed to fetch inventory:', err);
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchData();
+  }, []);
+
+  const invData = useMemo(() => rawInvData.map(d => ({ ...d, value: d.value * scaleFactor })), [rawInvData, scaleFactor]);
 
   const filteredData = useMemo(() => {
     if (activeFilter === 'Fast Moving') return invData.filter(d => d.status === 'Fast' || d.movement > 10);
@@ -46,6 +78,15 @@ export default function InventoryIntelligence() {
   const totalValue = invData.reduce((acc, item) => acc + item.value, 0);
   const deadStockValue = invData.filter(d => d.status === 'Dead').reduce((acc, item) => acc + item.value, 0);
   const interestCost = invData.filter(d => d.status === 'Slow' || d.status === 'Dead').reduce((acc, item) => acc + (item.value * 0.05), 0);
+  const fastMovingCount = invData.filter(d => d.status === 'Fast' || d.movement > 10).length;
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center h-[60vh]">
+        <Loader2 className="w-8 h-8 animate-spin text-brand-500" />
+      </div>
+    );
+  }
 
   return (
     <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}>
@@ -59,7 +100,7 @@ export default function InventoryIntelligence() {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
         {[
           { icon: Package, label: 'Total Stock Value', value: `₹${(totalValue/10000000).toFixed(2)}Cr`, color: 'brand' },
-          { icon: Activity, label: 'Fast Moving', value: '142 items', color: 'green' },
+          { icon: Activity, label: 'Fast Moving', value: `${fastMovingCount} items`, color: 'green' },
           { icon: Clock, label: 'Dead Stock', value: `₹${(deadStockValue/100000).toFixed(1)}L`, color: 'red' },
           { icon: TrendingDown, label: 'Interest Cost', value: `₹${Math.round(interestCost).toLocaleString()}`, color: 'amber' },
         ].map((kpi) => (
@@ -83,7 +124,7 @@ export default function InventoryIntelligence() {
           </h3>
         </div>
         <div className="overflow-x-auto custom-scrollbar">
-          <Table columns={cols} dataSource={filteredData} pagination={false} size="middle" className="text-sm" />
+          <Table columns={cols} dataSource={filteredData} pagination={{ pageSize: 20 }} size="middle" className="text-sm" />
         </div>
       </motion.div>
     </motion.div>

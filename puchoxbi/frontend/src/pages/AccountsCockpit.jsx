@@ -4,6 +4,7 @@ import { Table, Tabs } from 'antd';
 import { DollarSign, TrendingDown, Clock, IndianRupee } from 'lucide-react';
 import SummaryCard from '../components/shared/SummaryCard';
 import { useGlobalFilter } from '../context/GlobalFilterContext';
+import { api } from '../utils/api';
 
 const itemV = { initial: { opacity: 0, y: 12 }, animate: { opacity: 1, y: 0 } };
 
@@ -52,8 +53,22 @@ export default function AccountsCockpit() {
   const [amountFilter, setAmountFilter] = React.useState('all');
   const { scaleFactor } = useGlobalFilter();
 
-  const arData = React.useMemo(() => rawArData.map(d => ({ ...d, amount: d.amount * scaleFactor, interest: d.interest * scaleFactor })), [scaleFactor]);
-  const apData = React.useMemo(() => rawApData.map(d => ({ ...d, amount: d.amount * scaleFactor })), [scaleFactor]);
+  const [liveData, setLiveData] = React.useState({ receivables: [], payables: [] });
+  React.useEffect(() => {
+    api.accounts.cockpitLive()
+      .then(data => {
+        if (data && (data.receivables?.length > 0 || data.payables?.length > 0)) {
+          setLiveData(data);
+        }
+      })
+      .catch(err => console.error('Failed to fetch cockpit live data', err));
+  }, []);
+
+  const activeArData = liveData.receivables.length > 0 ? liveData.receivables : rawArData;
+  const activeApData = liveData.payables.length > 0 ? liveData.payables : rawApData;
+
+  const arData = React.useMemo(() => activeArData.map(d => ({ ...d, amount: d.amount * scaleFactor, interest: (d.interest || 0) * scaleFactor })), [activeArData, scaleFactor]);
+  const apData = React.useMemo(() => activeApData.map(d => ({ ...d, amount: d.amount * scaleFactor })), [activeApData, scaleFactor]);
 
   const filteredArData = React.useMemo(() => {
     return arData.filter(item => {
@@ -82,10 +97,10 @@ export default function AccountsCockpit() {
     });
   }, [apData, searchQuery, amountFilter]);
 
-  // KPIs
   const totalAr = arData.reduce((sum, item) => sum + item.amount, 0);
   const totalInterest = arData.reduce((sum, item) => sum + item.interest, 0);
   const atRiskAmount = arData.filter(item => item.aging === '61-90' || item.aging === '90+').reduce((sum, item) => sum + item.amount, 0);
+  const avgOverdueDays = arData.length > 0 ? Math.round(arData.reduce((sum, item) => sum + (item.days || 0), 0) / arData.length) : 0;
 
   return (
     <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}>
@@ -100,7 +115,7 @@ export default function AccountsCockpit() {
         {[
           { icon: DollarSign, label: 'Total Receivables', value: `₹${(totalAr/100000).toFixed(1)}L`, color: 'brand' },
           { icon: IndianRupee, label: 'Interest Accrued', value: `₹${(totalInterest/1000).toFixed(1)}K`, color: 'amber' },
-          { icon: Clock, label: 'Avg Overdue Days', value: '47', color: 'blue' },
+          { icon: Clock, label: 'Avg Overdue Days', value: avgOverdueDays.toString(), color: 'blue' },
           { icon: TrendingDown, label: 'At Risk Amount', value: `₹${(atRiskAmount/100000).toFixed(1)}L`, color: 'red' },
         ].map((kpi) => (
           <motion.div key={kpi.label} variants={itemV} initial="initial" animate="animate">

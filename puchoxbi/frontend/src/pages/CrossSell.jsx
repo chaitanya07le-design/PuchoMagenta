@@ -1,30 +1,53 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { Table, Button, Modal, Form, Select, InputNumber, Input } from 'antd';
-import { ShoppingCart, TrendingUp } from 'lucide-react';
+import { ShoppingCart, TrendingUp, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import SummaryCard from '../components/shared/SummaryCard';
 import { useGlobalFilter } from '../context/GlobalFilterContext';
+import { api } from '../utils/api';
 
 const itemV = { initial: { opacity: 0, y: 12 }, animate: { opacity: 1, y: 0 } };
-
-const rawPairs = [
-  { key: '1', source: 'Laptop Pro X1', rec: 'Wireless Mouse', affinity: 92, confidence: 85, lift: 3.2, comboCount: 145 },
-  { key: '2', source: 'Laptop Pro X1', rec: 'USB-C Hub', affinity: 88, confidence: 78, lift: 2.8, comboCount: 128 },
-  { key: '3', source: 'Smartphone Y2', rec: 'Wireless Mouse', affinity: 75, confidence: 70, lift: 2.5, comboCount: 98 },
-  { key: '4', source: 'Standing Desk', rec: 'Office Chair', affinity: 95, confidence: 92, lift: 4.1, comboCount: 87 },
-  { key: '5', source: 'LED Monitor 27"', rec: 'USB-C Hub', affinity: 82, confidence: 76, lift: 2.9, comboCount: 76 },
-  { key: '6', source: 'Tablet Z3', rec: 'Wireless Mouse', affinity: 68, confidence: 62, lift: 2.1, comboCount: 54 },
-];
 
 export default function CrossSell() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [quoteItem, setQuoteItem] = useState(null);
   const { scaleFactor } = useGlobalFilter();
+  
+  const [rawPairs, setRawPairs] = useState([]);
+  const [customers, setCustomers] = useState([]);
+  const [summary, setSummary] = useState({ totalAnalyzed: 0, strongAssociations: 0, avgLift: 0 });
+  const [loading, setLoading] = useState(true);
 
-  const pairs = useMemo(() => rawPairs.map(p => ({ ...p, comboCount: Math.round(p.comboCount * scaleFactor) })), [scaleFactor]);
+  useEffect(() => {
+    const fetchCrossSell = async () => {
+      try {
+        const res = await api.sales.crossSellLive();
+        if (res && res.pairs) {
+          setRawPairs(res.pairs);
+          if (res.customers) setCustomers(res.customers);
+          if (res.summary) setSummary(res.summary);
+        }
+      } catch (err) {
+        console.error('Failed to fetch cross sell data:', err);
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchCrossSell();
+  }, []);
 
-  const totalAnalyzed = pairs.reduce((acc, pair) => acc + pair.comboCount, 0);
+  const pairs = useMemo(() => rawPairs, [rawPairs]);
+
+  const totalAnalyzed = Math.round(summary.totalAnalyzed * scaleFactor);
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center h-[60vh]">
+        <Loader2 className="w-8 h-8 animate-spin text-brand-500" />
+      </div>
+    );
+  }
 
   const cols = [
     { title: 'Source Product', dataIndex: 'source', key: 'source', className: 'text-text-primary font-medium text-xs' },
@@ -51,8 +74,8 @@ export default function CrossSell() {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
         {[
           { icon: ShoppingCart, label: 'Total Pairs Analyzed', value: totalAnalyzed.toLocaleString(), color: 'brand' },
-          { icon: TrendingUp, label: 'Strong Associations', value: '124', color: 'green' },
-          { icon: TrendingUp, label: 'Avg Lift Score', value: '2.8x', color: 'blue' },
+          { icon: TrendingUp, label: 'Strong Associations', value: summary.strongAssociations.toLocaleString(), color: 'green' },
+          { icon: TrendingUp, label: 'Avg Lift Score', value: `${summary.avgLift}x`, color: 'blue' },
         ].map((kpi) => (
           <motion.div key={kpi.label} variants={itemV} initial="initial" animate="animate">
             <SummaryCard title={kpi.label} value={kpi.value} icon={kpi.icon} color={kpi.color} />
@@ -64,7 +87,7 @@ export default function CrossSell() {
         initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}>
         <h3 className="text-base font-bold text-text-primary mb-4">Top Cross-Sell Pairs</h3>
         <div className="overflow-x-auto custom-scrollbar">
-          <Table columns={cols} dataSource={pairs} pagination={false} size="middle" className="text-sm" />
+          <Table columns={cols} dataSource={pairs} pagination={{ pageSize: 20 }} size="middle" className="text-sm" />
         </div>
       </motion.div>
 
@@ -96,10 +119,10 @@ export default function CrossSell() {
             
             <Form layout="vertical">
               <Form.Item label={<span className="text-text-secondary text-xs">Select Customer</span>} required>
-                <Select placeholder="Search customer..." className="rounded-xl">
-                  <Select.Option value="1">Megha Compusoft</Select.Option>
-                  <Select.Option value="2">Reliance Digital</Select.Option>
-                  <Select.Option value="3">Tata Consulting</Select.Option>
+                <Select placeholder="Search customer..." className="rounded-xl" showSearch>
+                  {customers.map((c, i) => (
+                    <Select.Option key={i} value={c}>{c}</Select.Option>
+                  ))}
                 </Select>
               </Form.Item>
               <div className="grid grid-cols-2 gap-4">

@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { authenticate } from '../middleware/auth.js';
 import { requireModule } from '../middleware/rbac.js';
+import { fetchCustomerHealthData } from '../services/sheetService.js';
 
 const router = Router();
 router.use(authenticate);
@@ -69,6 +70,16 @@ router.get('/:id/360', requireModule('customers'), async (req, res) => {
     );
 
     res.json({ customer: customer.rows[0], invoices: invoices.rows, receivables: receivables.rows, products: products.rows, tasks: tasks.rows });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.get('/health-live', requireModule('customers'), async (req, res) => {
+  try {
+    const data = await fetchCustomerHealthData();
+    if (!data) return res.status(503).json({ error: 'Tally data unavailable' });
+    res.json(data);
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

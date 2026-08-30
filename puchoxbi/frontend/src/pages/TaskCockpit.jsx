@@ -1,6 +1,6 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Table, Button, Select, Calendar, Radio, Input } from 'antd';
+import { Table, Button, Select, Calendar, Radio, Input, Modal, Form, DatePicker } from 'antd';
 import {
   CheckCircle, Clock, AlertTriangle, Users, Calendar as CalendarIcon,
   List as ListIcon, Search, X
@@ -8,6 +8,7 @@ import {
 import dayjs from 'dayjs';
 import { toast } from 'sonner';
 import { cn } from '../utils/cn';
+import { api } from '../utils/api';
 
 const container = { animate: { transition: { staggerChildren: 0.06 } } };
 const itemV = { initial: { opacity: 0, y: 16, scale: 0.96 }, animate: { opacity: 1, y: 0, scale: 1, transition: { type: 'spring', stiffness: 400, damping: 30 } } };
@@ -23,7 +24,7 @@ const statusConfig = {
   Completed:     { color: '#0d7d4a', bg: '#ecfdf5' },
 };
 
-const allTasks = [
+const seedTasks = [
   { key: '1', type: 'Collection', title: 'Follow up on overdue payment', customer: 'Megha Compusoft', assignee: 'Rajesh', priority: 1, status: 'Overdue', dueDate: d(15), carry: 2 },
   { key: '2', type: 'Dispatch', title: 'Ship order #INV-234', customer: 'Reliance Digital', assignee: 'Priya', priority: 2, status: 'Open', dueDate: d(18), carry: 0 },
   { key: '3', type: 'Follow Up', title: 'Payment reminder D+7', customer: 'Tata Consulting', assignee: 'Rajesh', priority: 3, status: 'In Progress', dueDate: d(19), carry: 1 },
@@ -36,50 +37,6 @@ const allTasks = [
   { key: '10', type: 'Sales', title: 'New product demo', customer: 'Maruti Suzuki', assignee: 'Amit', priority: 3, status: 'Open', dueDate: d(28), carry: 0 },
 ];
 
-const cols = [
-  { title: 'Type', dataIndex: 'type', key: 'type', width: 120,
-    render: (t) => (
-      <span className="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg text-xs font-semibold"
-        style={{ background: typeColors[t] + '15', color: typeColors[t] }}>
-        <span className="w-1.5 h-1.5 rounded-full" style={{ background: typeColors[t] }} />
-        {t}
-      </span>
-    )},
-  { title: 'Task', dataIndex: 'title', key: 'title', ellipsis: true, className: 'text-text-primary font-medium text-xs' },
-  { title: 'Customer', dataIndex: 'customer', key: 'customer', ellipsis: true, className: 'text-text-secondary text-xs' },
-  { title: 'Assignee', dataIndex: 'assignee', key: 'assignee', width: 100, className: 'text-text-secondary text-xs' },
-  { title: 'Priority', dataIndex: 'priority', key: 'priority', sorter: (a, b) => a.priority - b.priority, width: 80,
-    render: (p) => {
-      const c = p === 1 ? '#ef4444' : p === 2 ? '#f59e0b' : p === 3 ? '#3b82f6' : '#9ca3af';
-      return <span className="inline-flex items-center justify-center w-7 h-7 rounded-lg text-xs font-bold" style={{ background: c + '15', color: c }}>P{p}</span>;
-    }},
-  { title: 'Status', dataIndex: 'status', key: 'status', width: 120,
-    render: (s) => (
-      <span className="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg text-xs font-semibold"
-        style={{ background: statusConfig[s]?.bg, color: statusConfig[s]?.color }}>
-        <span className="w-1.5 h-1.5 rounded-full animate-pulse" style={{ background: statusConfig[s]?.color }} />
-        {s}
-      </span>
-    )},
-  { title: 'Due', dataIndex: 'dueDate', key: 'dueDate', width: 120,
-    render: (date) => {
-      const d = dayjs(date);
-      const isOverdue = d.isBefore(today, 'day');
-      return <span className={`text-xs font-medium ${isOverdue ? 'text-intent-danger-text' : 'text-text-secondary'}`}>{d.format('DD MMM')}</span>;
-    }},
-  { title: 'Carried', dataIndex: 'carry', key: 'carry', width: 80,
-    render: (c) => c > 0
-      ? <span className="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-intent-warning-bg text-intent-warning-text text-xs font-bold">{c}×</span>
-      : <span className="text-text-tertiary">—</span>
-  },
-  { title: '', key: 'action', width: 100,
-    render: (_, record) => (
-      <div className="flex gap-1">
-        <Button size="small" type="primary" ghost className="text-xs" onClick={(e) => { e.stopPropagation(); toast.success('Task marked as done!'); }}>Done</Button>
-      </div>
-    )},
-];
-
 export default function TaskCockpit() {
   const [viewMode, setViewMode] = useState('list');
   const [typeFilter, setTypeFilter] = useState('all');
@@ -87,6 +44,123 @@ export default function TaskCockpit() {
   const [assigneeFilter, setAssigneeFilter] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedTask, setSelectedTask] = useState(null);
+
+  const [allTasks, setAllTasks] = useState(seedTasks);
+  const [isNewTaskOpen, setIsNewTaskOpen] = useState(false);
+  const [form] = Form.useForm();
+
+  useEffect(() => {
+    api.tasks.list({})
+      .then(dbTasks => {
+        if (dbTasks && dbTasks.length > 0) {
+          setAllTasks(dbTasks.map(t => ({
+            key: t.id,
+            type: t.task_type || 'Follow Up',
+            title: t.title,
+            customer: t.customer_name || '-',
+            assignee: t.assignee_name || '-',
+            priority: t.priority,
+            status: t.status === 'completed' ? 'Completed' : t.status === 'overdue' ? 'Overdue' : t.status === 'in_progress' ? 'In Progress' : 'Open',
+            dueDate: t.due_date,
+            carry: t.carried_forward || 0,
+          })));
+        }
+      })
+      .catch(err => console.error('Failed to fetch tasks:', err));
+  }, []);
+
+  const handleDone = async (e, record) => {
+    e.stopPropagation();
+    try {
+      if (record.key.length > 10) { // If it's a real UUID from DB
+        await api.tasks.update(record.key, { status: 'completed' });
+      }
+      setAllTasks(prev => prev.map(t => t.key === record.key ? { ...t, status: 'Completed' } : t));
+      setSelectedTask(prev => prev?.key === record.key ? { ...prev, status: 'Completed' } : prev);
+      toast.success(`Task "${record.title}" marked as Completed!`);
+    } catch (err) {
+      toast.error('Failed to update task on server');
+    }
+  };
+
+  const cols = [
+    { title: 'Type', dataIndex: 'type', key: 'type', width: 120,
+      render: (t) => (
+        <span className="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg text-xs font-semibold"
+          style={{ background: typeColors[t] + '15', color: typeColors[t] }}>
+          <span className="w-1.5 h-1.5 rounded-full" style={{ background: typeColors[t] }} />
+          {t}
+        </span>
+      )},
+    { title: 'Task', dataIndex: 'title', key: 'title', ellipsis: true, className: 'text-text-primary font-medium text-xs' },
+    { title: 'Customer', dataIndex: 'customer', key: 'customer', ellipsis: true, className: 'text-text-secondary text-xs' },
+    { title: 'Assignee', dataIndex: 'assignee', key: 'assignee', width: 100, className: 'text-text-secondary text-xs' },
+    { title: 'Priority', dataIndex: 'priority', key: 'priority', sorter: (a, b) => a.priority - b.priority, width: 80,
+      render: (p) => {
+        const c = p === 1 ? '#ef4444' : p === 2 ? '#f59e0b' : p === 3 ? '#3b82f6' : '#9ca3af';
+        return <span className="inline-flex items-center justify-center w-7 h-7 rounded-lg text-xs font-bold" style={{ background: c + '15', color: c }}>P{p}</span>;
+      }},
+    { title: 'Status', dataIndex: 'status', key: 'status', width: 120,
+      render: (s) => (
+        <span className="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg text-xs font-semibold"
+          style={{ background: statusConfig[s]?.bg, color: statusConfig[s]?.color }}>
+          <span className="w-1.5 h-1.5 rounded-full animate-pulse" style={{ background: statusConfig[s]?.color }} />
+          {s}
+        </span>
+      )},
+    { title: 'Due', dataIndex: 'dueDate', key: 'dueDate', width: 120,
+      render: (date) => {
+        const d = dayjs(date);
+        const isOverdue = d.isBefore(today, 'day');
+        return <span className={`text-xs font-medium ${isOverdue ? 'text-intent-danger-text' : 'text-text-secondary'}`}>{d.format('DD MMM')}</span>;
+      }},
+    { title: 'Carried', dataIndex: 'carry', key: 'carry', width: 80,
+      render: (c) => c > 0
+        ? <span className="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-intent-warning-bg text-intent-warning-text text-xs font-bold">{c}×</span>
+        : <span className="text-text-tertiary">—</span>
+    },
+    { title: '', key: 'action', width: 100,
+      render: (_, record) => (
+        <div className="flex gap-1">
+          <Button size="small" type="primary" ghost disabled={record.status === 'Completed'} className="text-xs" onClick={(e) => handleDone(e, record)}>
+            {record.status === 'Completed' ? '✓ Done' : 'Done'}
+          </Button>
+        </div>
+      )},
+  ];
+
+  const handleCreateTask = async () => {
+    try {
+      const values = await form.validateFields();
+      const payload = {
+        taskType: values.type,
+        title: values.title,
+        priority: values.priority,
+        dueDate: values.dueDate ? values.dueDate.format('YYYY-MM-DD') : today.format('YYYY-MM-DD'),
+      };
+      const res = await api.tasks.create(payload);
+      
+      const newTask = {
+        key: res.id,
+        type: res.task_type || values.type,
+        title: res.title || values.title,
+        customer: values.customer || '-',
+        assignee: values.assignee || 'Unassigned',
+        priority: res.priority || values.priority,
+        status: 'Open',
+        dueDate: res.due_date || payload.dueDate,
+        carry: 0,
+      };
+      setAllTasks(prev => [newTask, ...prev]);
+      form.resetFields();
+      setIsNewTaskOpen(false);
+      toast.success('New task created successfully!');
+    } catch (err) {
+      toast.error('Failed to create task');
+    }
+  };
+
+  const uniqueAssignees = [...new Set(allTasks.map(t => t.assignee))];
 
   const filteredTasks = useMemo(() => {
     return allTasks.filter(t => {
@@ -110,8 +184,6 @@ export default function TaskCockpit() {
   const overdueCount = allTasks.filter(t => t.status === 'Overdue').length;
   const completedCount = allTasks.filter(t => t.status === 'Completed').length;
   const carriedCount = allTasks.filter(t => t.carry > 0).length;
-
-  const uniqueAssignees = [...new Set(allTasks.map(t => t.assignee))];
 
   const cellRender = (value, info) => {
     if (info.type === 'date') {
@@ -146,7 +218,7 @@ export default function TaskCockpit() {
           <h1 className="text-xl font-bold text-text-primary tracking-tight">Task Cockpit</h1>
           <p className="text-xs text-text-tertiary">Manage assignments and deadlines</p>
         </div>
-        <button className="btn-primary" onClick={() => toast.success('New task form opened (Demo)')}>+ New Task</button>
+        <button className="btn-primary" onClick={() => setIsNewTaskOpen(true)}>+ New Task</button>
       </div>
 
       {/* ── KPI Cards ── */}
@@ -313,6 +385,48 @@ export default function TaskCockpit() {
           </motion.div>
         )}
       </AnimatePresence>
+
+      {/* ── New Task Modal ── */}
+      <Modal
+        title={<span className="font-bold text-text-primary">Create New Task</span>}
+        open={isNewTaskOpen}
+        onCancel={() => { setIsNewTaskOpen(false); form.resetFields(); }}
+        onOk={handleCreateTask}
+        okText="Create Task"
+        okButtonProps={{ className: 'bg-brand-600' }}
+        cancelText="Cancel"
+        width={520}
+      >
+        <Form form={form} layout="vertical" className="mt-4">
+          <Form.Item name="title" label={<span className="text-text-secondary text-xs font-medium">Task Title</span>} rules={[{ required: true, message: 'Please enter a task title' }]}>
+            <Input placeholder="e.g. Follow up on overdue payment" size="large" />
+          </Form.Item>
+          <div className="grid grid-cols-2 gap-3">
+            <Form.Item name="type" label={<span className="text-text-secondary text-xs font-medium">Task Type</span>} rules={[{ required: true, message: 'Select a type' }]}>
+              <Select size="large" placeholder="Select type" options={Object.keys(typeColors).map(t => ({ value: t, label: t }))} />
+            </Form.Item>
+            <Form.Item name="priority" label={<span className="text-text-secondary text-xs font-medium">Priority</span>} rules={[{ required: true, message: 'Select priority' }]}>
+              <Select size="large" placeholder="Select priority" options={[
+                { value: 1, label: 'P1 - Critical' },
+                { value: 2, label: 'P2 - High' },
+                { value: 3, label: 'P3 - Medium' },
+                { value: 4, label: 'P4 - Low' },
+              ]} />
+            </Form.Item>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <Form.Item name="assignee" label={<span className="text-text-secondary text-xs font-medium">Assignee</span>} rules={[{ required: true, message: 'Enter assignee name' }]}>
+              <Select size="large" placeholder="Select assignee" options={uniqueAssignees.map(a => ({ value: a, label: a }))} />
+            </Form.Item>
+            <Form.Item name="dueDate" label={<span className="text-text-secondary text-xs font-medium">Due Date</span>} rules={[{ required: true, message: 'Select due date' }]}>
+              <DatePicker size="large" style={{ width: '100%' }} format="DD MMM YYYY" />
+            </Form.Item>
+          </div>
+          <Form.Item name="customer" label={<span className="text-text-secondary text-xs font-medium">Customer (optional)</span>}>
+            <Input placeholder="e.g. Megha Compusoft" size="large" />
+          </Form.Item>
+        </Form>
+      </Modal>
     </motion.div>
   );
 }

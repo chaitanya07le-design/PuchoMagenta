@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { authenticate } from '../middleware/auth.js';
 import { requireModule } from '../middleware/rbac.js';
 import { getInventoryDashboard, getStockMovement, getProduct360 } from '../services/inventoryService.js';
+import { fetchInventoryLive } from '../services/sheetService.js';
 
 const router = Router();
 router.use(authenticate);
@@ -45,6 +46,15 @@ router.get('/brands', requireModule('inventory'), async (req, res) => {
       [req.user.companyId]
     );
     res.json(result.rows);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.get('/live', async (req, res) => {
+  try {
+    const data = await fetchInventoryLive();
+    res.json(data);
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

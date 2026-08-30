@@ -2,9 +2,20 @@ import { Router } from 'express';
 import { authenticate } from '../middleware/auth.js';
 import { authorize, requireModule } from '../middleware/rbac.js';
 import { getSalesDashboard, getInvoiceDrilldown, getTargetComparison, createTarget, updateTarget } from '../services/salesService.js';
+import { fetchSalesIntelligenceData, calculateTargetAchievements, fetchGeoCustomersData, fetchCrossSellLive, fetchTrendLabLive } from '../services/sheetService.js';
 
 const router = Router();
 router.use(authenticate);
+
+router.get('/intelligence', requireModule('sales'), async (req, res) => {
+  try {
+    const data = await fetchSalesIntelligenceData();
+    if (!data) return res.status(503).json({ error: 'Tally data unavailable' });
+    res.json(data);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
 
 router.get('/dashboard', requireModule('sales'), async (req, res) => {
   try {
@@ -39,12 +50,15 @@ router.get('/invoices/:id', requireModule('sales'), async (req, res) => {
 
 router.get('/targets', requireModule('sales'), async (req, res) => {
   try {
-    const data = await getTargetComparison({
+    const dbData = await getTargetComparison({
       companyId: req.user.companyId,
       targetType: req.query.type,
       period: req.query.period,
     });
-    res.json(data);
+    
+    // Calculate live achievements from Tally templates
+    const liveData = await calculateTargetAchievements(dbData);
+    res.json(liveData);
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -129,6 +143,33 @@ router.get('/customers-geo', requireModule('sales'), async (req, res) => {
       [req.user.companyId]
     );
     res.json(result.rows);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.get('/geo/customers-live', requireModule('sales'), async (req, res) => {
+  try {
+    const data = await fetchGeoCustomersData();
+    res.json(data);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.get('/cross-sell/live', requireModule('sales'), async (req, res) => {
+  try {
+    const data = await fetchCrossSellLive();
+    res.json(data);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.get('/trend-lab/live', requireModule('sales'), async (req, res) => {
+  try {
+    const data = await fetchTrendLabLive();
+    res.json(data);
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

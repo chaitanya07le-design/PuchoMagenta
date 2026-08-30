@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { authenticate } from '../middleware/auth.js';
 import { requireModule } from '../middleware/rbac.js';
 import { getAccountsDashboard, getReceivablesAging, getCollectionForecast, getPayablesDashboard } from '../services/accountsService.js';
+import { fetchAccountsCockpitData, fetchReceivablesLive, syncReceivablesToDB } from '../services/sheetService.js';
 
 const router = Router();
 router.use(authenticate);
@@ -51,6 +52,35 @@ router.get('/interest-summary', requireModule('accounts'), async (req, res) => {
       [req.user.companyId]
     );
     res.json(result.rows[0]);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.get('/cockpit-live', async (req, res) => {
+  try {
+    const data = await fetchAccountsCockpitData();
+    res.json(data);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.get('/receivables/live', async (req, res) => {
+  try {
+    const data = await fetchReceivablesLive();
+    res.json(data);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.post('/receivables/sync-tally', async (req, res) => {
+  try {
+    const companyId = req.user?.companyId;
+    if (!companyId) return res.status(400).json({ error: 'Company ID required' });
+    const result = await syncReceivablesToDB(companyId);
+    res.json({ success: true, ...result });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

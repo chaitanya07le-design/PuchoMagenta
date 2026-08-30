@@ -120,9 +120,9 @@ export async function createTarget({ companyId, branchId, targetType, periodType
   const id = uuidv4();
 
   const result = await query(
-    `INSERT INTO targets (id, company_id, branch_id, target_type, period_type, period_start, period_end, target_amount, achieved_amount, achievement_percent, variance_amount, status)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 0, 0, 0, 'red') RETURNING *`,
-    [id, companyId, branchId, targetType, periodType, periodStart, periodEnd, targetAmount]
+    `INSERT INTO targets (id, company_id, branch_id, target_type, period_type, period_start, period_end, target_amount, achieved_amount, achievement_percent, variance_amount, status, target_entity_type)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 0, 0, 0, 'red', $9) RETURNING *`,
+    [id, companyId, branchId, targetType, periodType, periodStart, periodEnd, targetAmount, entityName]
   );
 
   return result.rows[0];

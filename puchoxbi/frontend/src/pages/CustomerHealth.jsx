@@ -1,10 +1,11 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { Table, Tabs, Progress } from 'antd';
 import { Users, AlertTriangle, UserX, CheckCircle, TrendingDown, Activity } from 'lucide-react';
 import StatusBadge from '../components/shared/StatusBadge';
 import { cn } from '../utils/cn';
 import { useGlobalFilter } from '../context/GlobalFilterContext';
+import { api } from '../utils/api';
 
 const itemV = { initial: { opacity: 0, y: 12 }, animate: { opacity: 1, y: 0 } };
 
@@ -29,21 +30,65 @@ const cols = [
     render: (s) => <Progress percent={s} size="small" strokeColor={s >= 80 ? '#0d7d4a' : s >= 40 ? '#b54708' : '#b91c1c'} format={() => s} /> },
   { title: 'Days Since Bill', dataIndex: 'daysSinceBill', key: 'daysSinceBill', sorter: (a, b) => a.daysSinceBill - b.daysSinceBill, className: 'text-text-secondary text-xs' },
   { title: 'Outstanding', dataIndex: 'outstanding', key: 'outstanding',
-    render: (v) => <span className="font-bold text-text-primary">₹{(v/100000).toFixed(1)}L</span> },
+    render: (v) => <span className="font-bold text-text-primary">₹{(v/100000).toFixed(2)}L</span> },
   { title: 'Revenue (12M)', dataIndex: 'revenue', key: 'revenue',
-    render: (v) => <span className="text-text-secondary">₹{(v/100000).toFixed(1)}L</span> },
+    render: (v) => <span className="text-text-secondary">₹{(v/100000).toFixed(2)}L</span> },
 ];
 
 export default function CustomerHealth() {
   const [activeFilter, setActiveFilter] = useState('all');
   const { scaleFactor } = useGlobalFilter();
 
-  const healthData = useMemo(() => rawHealthData.map(d => ({ ...d, outstanding: d.outstanding * scaleFactor, revenue: d.revenue * scaleFactor })), [scaleFactor]);
+  const [liveCustomers, setLiveCustomers] = useState([]);
+  const [liveSummary, setLiveSummary] = useState(null);
+  useEffect(() => {
+    api.customers.healthLive()
+      .then(data => {
+        if (data && data.customers && data.customers.length > 0) {
+          setLiveCustomers(data.customers);
+          if (data.summary) setLiveSummary(data.summary);
+        }
+      })
+      .catch(() => setLiveCustomers([]));
+  }, []);
+
+  const rawHealthDataMerged = useMemo(() => {
+    if (liveCustomers.length === 0) return rawHealthData;
+    
+    return liveCustomers.map((live, index) => {
+      const healthLabel = live.healthStatus === 'active' ? 'Active' 
+                        : live.healthStatus === 'at_risk' ? 'At Risk' 
+                        : live.healthStatus === 'inactive' ? 'Inactive' 
+                        : 'Lost';
+
+      return {
+        key: `live-${index}`,
+        name: live.customerName,
+        health: healthLabel,
+        score: live.healthScore ?? 50,
+        daysSinceBill: live.daysSinceLastBill ?? 0,
+        outstanding: live.outstanding ?? 0,
+        revenue: live.revenue12M ?? 0,
+        city: live.city || 'Unknown',
+        state: live.state || 'Unknown',
+        lastBill: live.lastBillDate || 'N/A',
+      };
+    });
+  }, [liveCustomers]);
+
+  const healthData = useMemo(() => rawHealthDataMerged.map(d => ({ ...d, outstanding: d.outstanding * scaleFactor, revenue: d.revenue * scaleFactor })), [rawHealthDataMerged, scaleFactor]);
 
   const filteredData = useMemo(() => {
     if (activeFilter === 'all') return healthData;
     return healthData.filter(d => d.health.toLowerCase().replace(' ', '_') === activeFilter);
   }, [healthData, activeFilter]);
+
+  const totalCount = healthData.length;
+  const activeCount = healthData.filter(d => d.health === 'Active').length;
+  const atRiskCount = healthData.filter(d => d.health === 'At Risk').length;
+  const inactiveCount = healthData.filter(d => d.health === 'Inactive').length;
+  const lostCount = healthData.filter(d => d.health === 'Lost').length;
+  const avgScore = totalCount > 0 ? Math.round(healthData.reduce((acc, curr) => acc + curr.score, 0) / totalCount) : 0;
 
   return (
     <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}>
@@ -56,12 +101,12 @@ export default function CustomerHealth() {
 
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4 mb-6">
         {[
-          { icon: Users, label: 'Total', value: 120, iconBg: 'bg-brand-100', iconColor: 'text-brand-600', filterKey: 'all' },
-          { icon: CheckCircle, label: 'Active', value: 78, iconBg: 'bg-intent-success-bg', iconColor: 'text-intent-success-text', filterKey: 'active' },
-          { icon: AlertTriangle, label: 'At Risk', value: 22, iconBg: 'bg-intent-warning-bg', iconColor: 'text-intent-warning-text', filterKey: 'at_risk' },
-          { icon: TrendingDown, label: 'Inactive', value: 12, iconBg: 'bg-surface-secondary', iconColor: 'text-text-tertiary', filterKey: 'inactive' },
-          { icon: UserX, label: 'Lost', value: 8, iconBg: 'bg-intent-danger-bg', iconColor: 'text-intent-danger-text', filterKey: 'lost' },
-          { icon: Activity, label: 'Avg Health Score', value: '72', iconBg: 'bg-intent-info-bg', iconColor: 'text-intent-info-text', filterKey: null },
+          { icon: Users, label: 'Total', value: totalCount, iconBg: 'bg-brand-100', iconColor: 'text-brand-600', filterKey: 'all' },
+          { icon: CheckCircle, label: 'Active', value: activeCount, iconBg: 'bg-intent-success-bg', iconColor: 'text-intent-success-text', filterKey: 'active' },
+          { icon: AlertTriangle, label: 'At Risk', value: atRiskCount, iconBg: 'bg-intent-warning-bg', iconColor: 'text-intent-warning-text', filterKey: 'at_risk' },
+          { icon: TrendingDown, label: 'Inactive', value: inactiveCount, iconBg: 'bg-surface-secondary', iconColor: 'text-text-tertiary', filterKey: 'inactive' },
+          { icon: UserX, label: 'Lost', value: lostCount, iconBg: 'bg-intent-danger-bg', iconColor: 'text-intent-danger-text', filterKey: 'lost' },
+          { icon: Activity, label: 'Avg Health Score', value: avgScore, iconBg: 'bg-intent-info-bg', iconColor: 'text-intent-info-text', filterKey: null },
         ].map((kpi) => (
           <motion.div key={kpi.label} variants={itemV} initial="initial" animate="animate"
             onClick={() => kpi.filterKey && setActiveFilter(kpi.filterKey)}

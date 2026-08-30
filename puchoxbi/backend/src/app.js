@@ -15,12 +15,16 @@ import customersRoutes from './routes/customers.js';
 import adminRoutes from './routes/admin.js';
 import reminderRoutes from './routes/reminders.js';
 import dashboardRoutes from './routes/dashboard.js';
+import tallyRoutes from './routes/tally.js';
 import { triggerTallySync } from './services/syncService.js';
 
 dotenv.config();
 
 const app = express();
 const PORT = process.env.PORT || 3001;
+
+// Enable only when the app is behind a trusted reverse proxy (for example, ngrok).
+if (process.env.TRUST_PROXY === 'true') app.set('trust proxy', 1);
 
 app.use(helmet());
 app.use(cors({ origin: process.env.CORS_ORIGIN || 'http://localhost:5173', credentials: true }));
@@ -52,6 +56,7 @@ app.use('/api/tasks', tasksRoutes);
 app.use('/api/customers', customersRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/reminders', reminderRoutes);
+app.use('/api/tally', tallyRoutes);
 app.use('/api/dashboard', dashboardRoutes);
 
 // Serve the production frontend build (SPA)
