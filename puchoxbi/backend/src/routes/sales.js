@@ -149,6 +149,7 @@ router.get('/customers-geo', requireModule('sales'), async (req, res) => {
 });
 
 router.get('/geo/customers-live', requireModule('sales'), async (req, res) => {
+  res.set('Cache-Control', 'no-cache, no-store, must-revalidate');
   try {
     const data = await fetchGeoCustomersData();
     res.json(data);

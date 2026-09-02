@@ -1,0 +1,266 @@
+﻿{
+  "created": "1788169880422",
+  "updated": "1788169880422",
+  "name": "Magenta - Send both message",
+  "description": "",
+  "tags": [],
+  "pieces": [
+    "@puchoaistudio/tool-webhook",
+    "@puchoaistudio/tool-llm-ai",
+    "@puchoaistudio/tool-gmail",
+    "@puchoaistudio/tool-pucho-whatsapp"
+  ],
+  "template": {
+    "displayName": "Magenta - Send both message",
+    "trigger": {
+      "name": "trigger",
+      "valid": true,
+      "displayName": "Catch Webhook",
+      "type": "TOOL_TRIGGER",
+      "settings": {
+        "pieceName": "@puchoaistudio/tool-webhook",
+        "pieceVersion": "^2.0.4",
+        "input": {
+          "authType": "none",
+          "authFields": {}
+        },
+        "sampleData": {},
+        "propertySettings": {
+          "authType": {
+            "type": "MANUAL"
+          },
+          "authFields": {
+            "type": "MANUAL",
+            "schema": {}
+          },
+          "liveMarkdown": {
+            "type": "MANUAL"
+          },
+          "syncMarkdown": {
+            "type": "MANUAL"
+          },
+          "testMarkdown": {
+            "type": "MANUAL"
+          }
+        },
+        "triggerName": "catch_webhook"
+      },
+      "nextAction": {
+        "name": "step_1",
+        "skip": false,
+        "type": "PIECE",
+        "valid": false,
+        "settings": {
+          "input": {
+            "temperature": 0.7
+          },
+          "pieceName": "@puchoaistudio/tool-llm-ai",
+          "actionName": "askLlm",
+          "sampleData": {},
+          "pieceVersion": "^2.3.2",
+          "propertySettings": {
+            "model": {
+              "type": "MANUAL"
+            },
+            "query": {
+              "type": "MANUAL"
+            },
+            "maxTokens": {
+              "type": "MANUAL"
+            },
+            "temperature": {
+              "type": "MANUAL"
+            },
+            "maxTokensNote": {
+              "type": "MANUAL"
+            },
+            "puchoModelKey": {
+              "type": "MANUAL"
+            },
+            "puchoProviderName": {
+              "type": "MANUAL"
+            }
+          },
+          "errorHandlingOptions": {
+            "retryOnFailure": {
+              "value": false
+            },
+            "continueOnFailure": {
+              "value": false
+            }
+          }
+        },
+        "nextAction": {
+          "name": "step_2",
+          "skip": false,
+          "type": "PIECE",
+          "valid": false,
+          "settings": {
+            "input": {
+              "cc": [],
+              "bcc": [],
+              "draft": false,
+              "receiver": [],
+              "reply_to": [],
+              "body_type": "plain_text"
+            },
+            "pieceName": "@puchoaistudio/tool-gmail",
+            "actionName": "send_email",
+            "sampleData": {},
+            "pieceVersion": "^2.0.5",
+            "propertySettings": {
+              "cc": {
+                "type": "MANUAL"
+              },
+              "bcc": {
+                "type": "MANUAL"
+              },
+              "auth": {
+                "type": "MANUAL"
+              },
+              "body": {
+                "type": "MANUAL"
+              },
+              "from": {
+                "type": "MANUAL"
+              },
+              "draft": {
+                "type": "MANUAL"
+              },
+              "subject": {
+                "type": "MANUAL"
+              },
+              "receiver": {
+                "type": "MANUAL"
+              },
+              "reply_to": {
+                "type": "MANUAL"
+              },
+              "body_type": {
+                "type": "MANUAL"
+              },
+              "attachment": {
+                "type": "MANUAL"
+              },
+              "in_reply_to": {
+                "type": "MANUAL"
+              },
+              "sender_name": {
+                "type": "MANUAL"
+              },
+              "attachment_name": {
+                "type": "MANUAL"
+              }
+            },
+            "errorHandlingOptions": {
+              "retryOnFailure": {
+                "value": false
+              },
+              "continueOnFailure": {
+                "value": false
+              }
+            }
+          },
+          "nextAction": {
+            "name": "step_3",
+            "skip": false,
+            "type": "PIECE",
+            "valid": false,
+            "settings": {
+              "input": {},
+              "pieceName": "@puchoaistudio/tool-pucho-whatsapp",
+              "actionName": "send_text_message",
+              "sampleData": {},
+              "pieceVersion": "^2.1.6",
+              "propertySettings": {
+                "to": {
+                  "type": "MANUAL"
+                },
+                "message": {
+                  "type": "MANUAL"
+                },
+                "account_id": {
+                  "type": "MANUAL"
+                }
+              },
+              "errorHandlingOptions": {
+                "retryOnFailure": {
+                  "value": false
+                },
+                "continueOnFailure": {
+                  "value": false
+                }
+              }
+            },
+            "nextAction": {
+              "name": "step_4",
+              "skip": false,
+              "type": "PIECE",
+              "valid": true,
+              "settings": {
+                "input": {
+                  "fields": {
+                    "status": 200,
+                    "headers": {}
+                  },
+                  "respond": "stop",
+                  "responseType": "json"
+                },
+                "pieceName": "@puchoaistudio/tool-webhook",
+                "actionName": "return_response",
+                "sampleData": {},
+                "pieceVersion": "^2.0.4",
+                "propertySettings": {
+                  "fields": {
+                    "type": "MANUAL",
+                    "schema": {
+                      "body": {
+                        "type": "JSON",
+                        "required": true,
+                        "displayName": "JSON Body"
+                      },
+                      "status": {
+                        "type": "NUMBER",
+                        "required": false,
+                        "displayName": "Status",
+                        "defaultValue": 200
+                      },
+                      "headers": {
+                        "type": "OBJECT",
+                        "required": false,
+                        "displayName": "Headers"
+                      }
+                    }
+                  },
+                  "respond": {
+                    "type": "MANUAL"
+                  },
+                  "responseType": {
+                    "type": "MANUAL"
+                  }
+                },
+                "errorHandlingOptions": {
+                  "retryOnFailure": {
+                    "value": false
+                  },
+                  "continueOnFailure": {
+                    "value": false
+                  }
+                }
+              },
+              "displayName": "Return Response"
+            },
+            "displayName": "Send Text Message"
+          },
+          "displayName": "Send Email"
+        },
+        "displayName": "Ask LLM"
+      }
+    },
+    "valid": false,
+    "agentIds": [],
+    "connectionIds": [],
+    "schemaVersion": "7"
+  },
+  "blogUrl": ""
+}

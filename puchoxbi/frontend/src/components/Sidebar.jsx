@@ -71,8 +71,8 @@ export default function Sidebar({ isMobileOpen, setIsMobileOpen }) {
         </button>
       </div>
 
-      <div className="border-t border-surface-border px-3 py-2 cursor-pointer hover:bg-surface-secondary transition-colors" onClick={logout}>
-        <div className={cn('flex items-center gap-3', collapsed && 'justify-center')}>
+      <div className="border-t border-surface-border px-3 py-2 flex items-center gap-2">
+        <div className="flex-1 min-w-0 flex items-center gap-3 cursor-pointer hover:bg-surface-secondary rounded-lg py-1.5 px-1 transition-colors" onClick={logout}>
           <img src={`https://api.dicebear.com/7.x/avataaars/svg?seed=${user?.email || 'user'}`}
             alt="User" className="w-7 h-7 rounded-full bg-surface-tertiary flex-shrink-0" />
           {!collapsed && (
@@ -82,13 +82,14 @@ export default function Sidebar({ isMobileOpen, setIsMobileOpen }) {
             </div>
           )}
         </div>
-      </div>
-
-      <div className="px-3 pb-3">
-        <button onClick={logout}
-          className="w-full flex items-center justify-center gap-2 h-9 rounded-xl text-[13px] font-medium text-red-500 hover:text-red-600 hover:bg-red-50 transition-all duration-200">
+        <button onClick={(e) => { e.stopPropagation(); logout(); }}
+          className={cn(
+            'flex-shrink-0 flex items-center justify-center rounded-lg text-red-500 hover:text-red-600 hover:bg-red-50 transition-all duration-200',
+            collapsed ? 'w-8 h-8' : 'h-8 px-2.5'
+          )}
+          title="Logout">
           <LogOut className="w-4 h-4" />
-          {!collapsed && <span>Logout</span>}
+          {!collapsed && <span className="text-xs font-medium ml-1.5">Logout</span>}
         </button>
       </div>
     </aside>

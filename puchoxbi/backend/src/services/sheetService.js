@@ -12,10 +12,9 @@ const todayISO = () => new Date().toISOString().split('T')[0];
 const toArray = (d) => (Array.isArray(d) ? d : d?.content || d?.data || d?.rows || []);
 
 // Local executeTemplate that uses the shared accessToken + fetchTemplate
-let _cachedToken = null;
-async function executeTemplate(templateNo, { fresh = false } = {}) {
-  if (!_cachedToken) _cachedToken = await getAccessToken();
-  return fetchTemplate(_cachedToken, templateNo);
+async function executeTemplate(templateNo, { fresh = false, variables } = {}) {
+  const token = await getAccessToken();
+  return fetchTemplate(token, templateNo, variables);
 }
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -366,13 +365,27 @@ export const fetchAccountsCockpitData = async () => {
 // ════════════════════════════════════════════════════════════════════════════
 export const fetchReceivablesLive = async () => {
   try {
-    const [r2, r23] = await Promise.allSettled([
+    const [r2, r23, r19] = await Promise.allSettled([
       executeTemplate(2),  // outstanding bill-by-bill: customer_name, ref_no, bill_date, due_date, outstanding_balance, overdue_days, due_status
       executeTemplate(23), // sales vouchers: invoice_no, invoice_date, customer_name, total_invoice_value
+      executeTemplate(19), // customer master: name, email, mobile
     ]);
 
     const outstandingRaw = r2.status === 'fulfilled' ? toArray(r2.value) : [];
     const salesRaw = r23.status === 'fulfilled' ? toArray(r23.value) : [];
+    const contactsRaw = r19.status === 'fulfilled' ? toArray(r19.value) : [];
+
+    // Build contact map from Template 19: lowercase name → { email, phone }
+    const contactMap = {};
+    contactsRaw.forEach((c) => {
+      const key = (c.customer_name || c.party_name || c.ledger_name || '').trim().toLowerCase();
+      if (key) {
+        contactMap[key] = {
+          email: (c.email || '').trim() || null,
+          phone: (c.mobile || c.phone || '').trim() || null,
+        };
+      }
+    });
 
     // Build a lookup map from invoice_no -> total_invoice_value using Template 23
     const invoiceAmtMap = {};
@@ -387,6 +400,10 @@ export const fetchReceivablesLive = async () => {
       const outstanding = cleanNum(r.outstanding_balance);
       const paid = totalAmt > 0 ? Math.max(0, totalAmt - outstanding) : 0;
       const overdueDays = cleanNum(r.overdue_days);
+      const custName = r.customer_name || 'Unknown';
+      const contact = contactMap[(custName || '').toLowerCase()] || {};
+      const hasEmail = !!contact.email;
+      const hasWhatsapp = !!contact.phone;
 
       // Derive status
       let status = 'PAYMENT_PENDING';
@@ -395,10 +412,29 @@ export const fetchReceivablesLive = async () => {
       else if (overdueDays === 0) status = 'DUE_TODAY';
       else if (overdueDays >= -7) status = 'DUE_SOON';
 
+      // Recommendation logic — mirrors reminderService.recommendAction()
+      let recommendation = 'NO_ACTION';
+      let recReason = 'Invoice not yet due.';
+      if (outstanding > 0 && overdueDays > 0) {
+        if (hasEmail && hasWhatsapp) {
+          recommendation = 'SEND_BOTH';
+          recReason = 'Overdue invoice with both contact channels available.';
+        } else if (hasEmail) {
+          recommendation = 'SEND_EMAIL';
+          recReason = 'Overdue invoice — email contact available.';
+        } else if (hasWhatsapp) {
+          recommendation = 'SEND_WHATSAPP';
+          recReason = 'Overdue invoice — WhatsApp contact available.';
+        } else {
+          recommendation = 'SEND_REMINDER';
+          recReason = 'Overdue invoice — no contact info available.';
+        }
+      }
+
       return {
         id: `tally-${index}`,
         key: `tally-${index}`,
-        customer_name: r.customer_name || 'Unknown',
+        customer_name: custName,
         invoice_no: r.ref_no || 'N/A',
         invoice_date: r.bill_date || null,
         due_date: r.due_date || null,
@@ -408,13 +444,15 @@ export const fetchReceivablesLive = async () => {
         overdue_days: overdueDays,
         aging_bucket: r.due_status || null,
         status,
-        invoice_sent: true,   // if it's in Tally, invoice was issued
+        invoice_sent: true,
         reminder_count: 0,
         last_reminder_date: null,
-        has_email: false,
-        has_whatsapp: false,
-        recommendation: overdueDays > 0 ? 'SEND_REMINDER' : 'NO_ACTION',
-        recommendation_reason: overdueDays > 0 ? 'Invoice overdue.' : 'Invoice not yet due.',
+        has_email: hasEmail,
+        has_whatsapp: hasWhatsapp,
+        email: contact.email || null,
+        phone: contact.phone || null,
+        recommendation,
+        recommendation_reason: recReason,
         priority: overdueDays > 60 ? 'HIGH' : overdueDays > 30 ? 'MEDIUM' : 'LOW',
       };
     });
@@ -1569,9 +1607,52 @@ export const fetchTrendLabLive = async () => {
         customerGrowth: `${custGrowth > 0 ? '+' : ''}${custGrowth.toFixed(1)}%`
       }
     };
-  } catch (err) {
+} catch (err) {
     console.error('[sheetService] fetchTrendLabLive error:', err);
     return { monthly: [], quarterly: [], yearly: [], summary: {} };
+  }
+};
+
+// ════════════════════════════════════════════════════════════════════════════
+//  PAGE: Customer Receipts — template #28 (ledger transactions)
+// ════════════════════════════════════════════════════════════════════════════
+export const fetchCustomerReceipts = async (customerName) => {
+  try {
+    const rows = await executeTemplate(28, { fresh: true, variables: { ledger_name: customerName } });
+    const arr = toArray(rows);
+
+    const transactions = arr.map((r, i) => ({
+      key: i,
+      date: r.date || r.voucher_date || null,
+      voucherNo: r.voucher_no || r.voucher_number || 'N/A',
+      voucherType: r.voucher_type || 'N/A',
+      partyName: r.party_name || r.ledger_name || customerName,
+      debit: cleanNum(r.debit_amount || r.debit),
+      credit: cleanNum(r.credit_amount || r.credit),
+      ledgerName: r.ledger_name || customerName,
+    }));
+
+    const totalDebit = transactions.reduce((s, t) => s + t.debit, 0);
+    const totalCredit = transactions.reduce((s, t) => s + t.credit, 0);
+    const outstanding = totalDebit - totalCredit;
+    const lastDate = transactions.length > 0
+      ? transactions.reduce((latest, t) => (t.date && (!latest || t.date > latest) ? t.date : latest), null)
+      : null;
+
+    return {
+      source: 'live',
+      customerName,
+      kpis: {
+        totalSales: totalDebit,
+        totalReceipts: totalCredit,
+        outstanding: Math.max(0, outstanding),
+      },
+      lastBillDate: lastDate,
+      transactions,
+    };
+  } catch (err) {
+    console.error('[sheetService] fetchCustomerReceipts error:', err);
+    return { source: 'error', customerName, kpis: { totalSales: 0, totalReceipts: 0, outstanding: 0 }, lastBillDate: null, transactions: [] };
   }
 };
 

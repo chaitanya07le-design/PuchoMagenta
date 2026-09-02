@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Table, Tabs, Button, message, Tag, Spin, Empty, Checkbox, Modal, Tooltip, Dropdown, Space } from 'antd';
 import {
@@ -29,6 +30,13 @@ const ACTION_ICONS = {
 };
 const CHANNEL_COLORS = { whatsapp: 'green', email: 'blue' };
 
+// Pucho Webhook URLs for Magenta communication workflows
+const WEBHOOK_URLS = {
+  email: 'https://studio.pucho.ai/api/v1/webhooks/bSJwf33Bo7Bf8VCkKErlD',
+  whatsapp: 'https://studio.pucho.ai/api/v1/webhooks/uZXQUZo2cgfg1n3TkMYpt',
+  both: 'https://studio.pucho.ai/api/v1/webhooks/GS6ErfCRb52aLLIx5aJA1',
+};
+
 function statusIcon(s) {
   const cls = 'w-3.5 h-3.5';
   if (s === 'PAID') return <CheckCircle className={cls} />;
@@ -38,6 +46,7 @@ function statusIcon(s) {
 }
 
 export default function ReceivablesPage() {
+  const navigate = useNavigate();
   const [data, setData] = useState([]);
   const [summary, setSummary] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -152,6 +161,33 @@ export default function ReceivablesPage() {
     setSending(true);
     setDupModal(null);
     try {
+      // Try Pucho webhook first
+      const webhookUrl = WEBHOOK_URLS[channel];
+      let webhookOk = false;
+      if (webhookUrl) {
+        try {
+          const rows = ids.map(id => data.find(d => d.id === id)).filter(Boolean);
+          const payload = { channel, reminders: rows.map(r => ({
+            customerName: r.customer_name || '',
+            invoiceNo: r.invoice_no || '',
+            amount: Number(r.outstanding_amount || r.invoice_amount || 0),
+            dueDate: r.due_date || '',
+            overdueDays: Number(r.overdue_days || 0),
+            email: r.email || '',
+            phone: r.phone || '',
+          }))};
+          await fetch(webhookUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+          webhookOk = true;
+        } catch (whErr) { console.warn('[Receivables] Webhook failed, falling back to backend:', whErr.message); }
+      }
+
+      if (webhookOk) {
+        message.success(`Sent ${ids.length} reminder(s) via Magenta workflow.`);
+        setSelectedIds([]); fetchAll();
+        return;
+      }
+
+      // Fallback to backend API
       const res = await api.reminders.send(ids, channel, force);
       const dupCount = (res.duplicates || []).length;
       if (dupCount > 0 && !force) {
@@ -191,7 +227,7 @@ export default function ReceivablesPage() {
     },
     { title: 'Customer', dataIndex: 'customer_name', key: 'customer', fixed: 'left', width: 160,
       render: (v, r) => (
-        <button onClick={() => {/* View customer */}} className="text-left hover:text-brand-600 transition-colors">
+        <button onClick={() => navigate(`/customer/${encodeURIComponent(v)}/receipts`)} className="text-left hover:text-brand-600 transition-colors">
           <span className="font-medium text-text-primary text-xs">{v}</span>
           {r.health_status && (
             <Tag className="ml-1 scale-75 origin-left" color={r.health_status === 'active' ? 'green' : r.health_status === 'at_risk' ? 'orange' : 'red'}>

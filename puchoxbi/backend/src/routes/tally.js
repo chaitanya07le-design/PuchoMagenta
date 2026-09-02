@@ -25,7 +25,9 @@ router.post('/token', (req, res) => {
   }
 
   try {
-    const { accessToken, agentId } = req.body || {};
+    // The workflow HTTP piece wraps the body in { data: { ... } }
+    const payload = (req.body || {}).data || req.body || {};
+    const { accessToken, agentId } = payload;
     storeAccessToken(accessToken, agentId);
     res.status(200).json({ received: true });
   } catch (error) {

@@ -143,6 +143,7 @@ router.get('/', async (req, res) => {
 
 // Live Tally endpoint — tries live Tally first, falls back to DB
 router.get('/live', async (req, res) => {
+  res.set('Cache-Control', 'no-cache, no-store, must-revalidate');
   try {
     const companyId = req.user.companyId;
     console.log('[Dashboard] Attempting live Tally dashboard...');

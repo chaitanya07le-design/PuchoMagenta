@@ -132,11 +132,13 @@ export default function TaskCockpit() {
   const handleCreateTask = async () => {
     try {
       const values = await form.validateFields();
+      const taskTypeMap = { Collection: 'collection', Dispatch: 'dispatch', 'Follow Up': 'follow_up', Sales: 'sales', Inventory: 'inventory', Compliance: 'compliance' };
       const payload = {
-        taskType: values.type,
+        taskType: taskTypeMap[values.type] || values.type.toLowerCase(),
         title: values.title,
         priority: values.priority,
         dueDate: values.dueDate ? values.dueDate.format('YYYY-MM-DD') : today.format('YYYY-MM-DD'),
+        assignee: values.assignee,
       };
       const res = await api.tasks.create(payload);
       

@@ -73,6 +73,7 @@ export const api = {
     list: (params) => request(`/customers?${new URLSearchParams(params)}`),
     get360: (id) => request(`/customers/${id}/360`),
     healthLive: () => request('/customers/health-live'),
+    customerReceipts: (name) => request(`/accounts/customer/${encodeURIComponent(name)}/receipts`),
   },
   reminders: {
     list: () => request('/reminders'),

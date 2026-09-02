@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { motion } from 'framer-motion';
 import { Table, Button, Modal, Form, Select, InputNumber, Input } from 'antd';
 import { ShoppingCart, TrendingUp, Loader2 } from 'lucide-react';
@@ -7,11 +7,15 @@ import SummaryCard from '../components/shared/SummaryCard';
 import { useGlobalFilter } from '../context/GlobalFilterContext';
 import { api } from '../utils/api';
 
+const QUOTE_WEBHOOK_URL = 'https://studio.pucho.ai/api/v1/webhooks/SmEn7tm8ISoI5FYQq5dUx';
+
 const itemV = { initial: { opacity: 0, y: 12 }, animate: { opacity: 1, y: 0 } };
 
 export default function CrossSell() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [quoteItem, setQuoteItem] = useState(null);
+  const [sending, setSending] = useState(false);
+  const formRef = useRef(null);
   const { scaleFactor } = useGlobalFilter();
   
   const [rawPairs, setRawPairs] = useState([]);
@@ -40,6 +44,37 @@ export default function CrossSell() {
   const pairs = useMemo(() => rawPairs, [rawPairs]);
 
   const totalAnalyzed = Math.round(summary.totalAnalyzed * scaleFactor);
+
+  const handleSendQuote = async () => {
+    if (!quoteItem) return;
+    try {
+      const values = await formRef.current?.validateFields();
+      if (!values.customer) { toast.error('Please select a customer'); return; }
+      if (!values.email && !values.mobile) { toast.error('Please enter an email or mobile number'); return; }
+
+      setSending(true);
+      const payload = {
+        sourceProduct: quoteItem.source,
+        recProduct: quoteItem.rec,
+        affinity: quoteItem.affinity,
+        customerName: values.customer,
+        email: values.email || '',
+        phone: values.mobile || '',
+        discountPct: values.discount ?? 10,
+        validityDays: values.validity ?? 15,
+        notes: values.notes || '',
+      };
+
+      await fetch(QUOTE_WEBHOOK_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+      toast.success('Quote successfully generated and sent to customer!');
+      setIsModalOpen(false);
+    } catch (err) {
+      if (err?.errorFields) return; // form validation error — Ant Design handles inline
+      toast.error(err?.message || 'Failed to send quote');
+    } finally {
+      setSending(false);
+    }
+  };
 
   if (loading) {
     return (
@@ -97,10 +132,7 @@ export default function CrossSell() {
         onCancel={() => setIsModalOpen(false)}
         footer={[
           <Button key="back" onClick={() => setIsModalOpen(false)} className="rounded-xl">Cancel</Button>,
-          <Button key="submit" type="primary" className="bg-brand-600 rounded-xl" onClick={() => {
-            toast.success(`Quote successfully generated and sent to customer!`);
-            setIsModalOpen(false);
-          }}>Send Quote</Button>,
+          <Button key="submit" type="primary" loading={sending} className="bg-brand-600 rounded-xl" onClick={handleSendQuote}>Send Quote</Button>,
         ]}
       >
         {quoteItem && (
@@ -117,8 +149,8 @@ export default function CrossSell() {
               </div>
             </div>
             
-            <Form layout="vertical">
-              <Form.Item label={<span className="text-text-secondary text-xs">Select Customer</span>} required>
+            <Form layout="vertical" ref={formRef}>
+              <Form.Item label={<span className="text-text-secondary text-xs">Select Customer</span>} required name="customer" rules={[{ required: true, message: 'Please select a customer' }]}>
                 <Select placeholder="Search customer..." className="rounded-xl" showSearch>
                   {customers.map((c, i) => (
                     <Select.Option key={i} value={c}>{c}</Select.Option>
@@ -126,22 +158,22 @@ export default function CrossSell() {
                 </Select>
               </Form.Item>
               <div className="grid grid-cols-2 gap-4">
-                <Form.Item label={<span className="text-text-secondary text-xs">Contact Email</span>}>
+                <Form.Item label={<span className="text-text-secondary text-xs">Contact Email</span>} name="email">
                   <Input placeholder="Enter email address..." className="rounded-xl" />
                 </Form.Item>
-                <Form.Item label={<span className="text-text-secondary text-xs">Mobile Number</span>}>
+                <Form.Item label={<span className="text-text-secondary text-xs">Mobile Number</span>} name="mobile">
                   <Input placeholder="+91 9876543210" className="rounded-xl" />
                 </Form.Item>
               </div>
               <div className="grid grid-cols-2 gap-4">
-                <Form.Item label={<span className="text-text-secondary text-xs">Bundle Discount (%)</span>}>
+                <Form.Item label={<span className="text-text-secondary text-xs">Bundle Discount (%)</span>} name="discount">
                   <InputNumber min={0} max={100} defaultValue={10} style={{ width: '100%' }} className="rounded-xl" />
                 </Form.Item>
-                <Form.Item label={<span className="text-text-secondary text-xs">Validity (Days)</span>}>
+                <Form.Item label={<span className="text-text-secondary text-xs">Validity (Days)</span>} name="validity">
                   <InputNumber min={1} defaultValue={15} style={{ width: '100%' }} className="rounded-xl" />
                 </Form.Item>
               </div>
-              <Form.Item label={<span className="text-text-secondary text-xs">Additional Notes</span>}>
+              <Form.Item label={<span className="text-text-secondary text-xs">Additional Notes</span>} name="notes">
                 <Input.TextArea rows={2} placeholder="Optional notes for the customer..." className="rounded-xl" />
               </Form.Item>
             </Form>

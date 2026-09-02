@@ -17,6 +17,7 @@ import CrossSell from './pages/CrossSell';
 import TrendLab from './pages/TrendLab';
 import TaskCockpit from './pages/TaskCockpit';
 import AdminPanel from './pages/AdminPanel';
+import CustomerReceipts from './pages/CustomerReceipts';
 import './index.css';
 
 const antTheme = {
@@ -63,6 +64,7 @@ function App() {
             <Route path="trend-lab" element={<TrendLab />} />
             <Route path="tasks" element={<TaskCockpit />} />
             <Route path="admin" element={<AdminPanel />} />
+            <Route path="customer/:name/receipts" element={<CustomerReceipts />} />
           </Route>
           <Route path="*" element={<Navigate to="/" />} />
         </Routes>
