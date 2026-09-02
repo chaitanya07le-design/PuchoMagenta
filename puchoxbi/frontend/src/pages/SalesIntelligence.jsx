@@ -194,7 +194,7 @@ export default function SalesIntelligence() {
         <Tabs activeKey={pivot} onChange={setPivot} className="mb-4" items={[
           { key: 'state', label: isLive ? 'State Wise (Live)' : 'State Wise' },
           { key: 'category', label: isLive ? 'HSN Wise (Live)' : 'HSN Wise' },
-          { key: 'salesperson', label: 'Salesperson (Demo)' },
+          { key: 'salesperson', label: isLive && liveData?.salesPersonTableData?.length > 0 ? 'Salesperson (Live)' : 'Salesperson (Demo)' },
           { key: 'brand', label: 'Brand (Demo)' },
         ]} />
         {loading ? (
@@ -203,7 +203,7 @@ export default function SalesIntelligence() {
           <div className="overflow-x-auto custom-scrollbar">
             <Table
               columns={pivot === 'state' ? stateCols : pivot === 'category' ? categoryCols : pivot === 'salesperson' ? salespersonCols : brandCols}
-              dataSource={pivot === 'state' ? stateTableData : pivot === 'category' ? categoryTableData : pivot === 'salesperson' ? rawSalespersonData : rawBrandTableData}
+              dataSource={pivot === 'state' ? stateTableData : pivot === 'category' ? categoryTableData : pivot === 'salesperson' ? (liveData?.salesPersonTableData?.length > 0 ? liveData.salesPersonTableData : rawSalespersonData) : rawBrandTableData}
               pagination={{ pageSize: 10 }}
               size="middle"
               className="text-sm"

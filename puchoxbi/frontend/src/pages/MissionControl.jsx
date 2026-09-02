@@ -141,8 +141,13 @@ export default function MissionControl() {
   }, [kpis, scaleFactor, selectedDays]);
 
   const timelineData = MOCK_TIMELINE;
-  const funnelData = MOCK_FUNNEL;
   const teamPerf = MOCK_TEAM;
+
+  // Use live funnel data from Tally if available, else fall back to mock
+  const funnelData = useMemo(() => {
+    if (liveData?.funnel && liveData.funnel.length > 0) return liveData.funnel;
+    return MOCK_FUNNEL;
+  }, [liveData]);
 
   const scaledTimeline = useMemo(() => timelineData.map(t => ({
     ...t,

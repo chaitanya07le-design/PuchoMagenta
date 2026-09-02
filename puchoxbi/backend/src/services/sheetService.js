@@ -78,24 +78,7 @@ export const fetchMissionControlData = async () => {
       }).length;
     }
 
-    // Collected Today (#53)
-    let collectedToday = 0;
-    let isTotalCollected = false;
-    if (results[5].status === 'fulfilled') {
-      const receipts = toArray(results[5].value);
-      const today = todayISO();
-      const todayReceipts = receipts.filter((r) => String(r.voucher_date || r.date || '').substring(0, 10) === today);
-
-
-      if (todayReceipts.length > 0) {
-        collectedToday = todayReceipts.reduce((sum, r) => sum + cleanNum(r.amount || r.total_amount), 0);
-      } else {
-        collectedToday = receipts.reduce((sum, r) => sum + cleanNum(r.amount || r.total_amount), 0);
-        isTotalCollected = true;
-      }
-    }
-
-    // Aging enrichment (#32)
+// Aging enrichment (#32)
     if (results[4].status === 'fulfilled') {
       const agingRows = toArray(results[4].value);
       const map = {};
@@ -108,6 +91,27 @@ export const fetchMissionControlData = async () => {
       });
     }
 
+    // Build Collection Funnel from Template #1 (Due) and #53 (Collected)
+    const totalOutstanding = receivables.reduce((sum, r) => sum + cleanNum(r.outstanding_amount || r.outstanding), 0);
+    const [collectedFunnel, isTotalCollected] = (() => {
+      if (results[5].status === 'fulfilled') {
+        const today = todayISO();
+        const todayR = toArray(results[5].value).filter((r) => String(r.voucher_date || r.date || '').substring(0, 10) === today);
+        if (todayR.length > 0) {
+          return [todayR.reduce((sum, r) => sum + cleanNum(r.total_amount_inr || r.amount || r.total_amount), 0), false];
+        }
+        return [toArray(results[5].value).reduce((sum, r) => sum + cleanNum(r.total_amount_inr || r.amount || r.total_amount), 0), true];
+      }
+      return [0, false];
+    })();
+
+    const funnel = [
+      { name: 'Due Today', value: totalOutstanding, fill: '#c74b63' },
+      { name: 'Contacted', value: 0, fill: '#e07a8e' },
+      { name: 'Promised', value: 0, fill: '#edabb5' },
+      { name: 'Collected', value: collectedFunnel, fill: '#0d7d4a' },
+    ];
+
     return {
       source: 'live',
       kpis: {
@@ -115,12 +119,13 @@ export const fetchMissionControlData = async () => {
         isTotalSales,
         isTotalCollected,
         collectionTarget: 0,    // DB fills
-        collectedToday,
+        collectedToday: collectedFunnel,
         pendingFollowups,
         dispatchDue,
         openTasks: 0,           // DB fills
       },
       expectedCollections,
+      funnel,
     };
   } catch (err) {
     console.error('[sheetService] MissionControl fetch error:', err.message);
@@ -133,10 +138,11 @@ export const fetchMissionControlData = async () => {
 // ════════════════════════════════════════════════════════════════════════════
 export const fetchSalesIntelligenceData = async () => {
   try {
-    const results = await Promise.allSettled([
+const results = await Promise.allSettled([
       executeTemplate(23),  // all sales vouchers → revenue, state, customers
       executeTemplate(30),  // profit/margin summary
       executeTemplate(33),  // 12-month daybook → monthly trend
+      executeTemplate(51),  // line items with sales_person → salesperson pivot
     ]);
 
     // ── Template #23: All sales vouchers ──
@@ -283,6 +289,34 @@ export const fetchSalesIntelligenceData = async () => {
         }));
     }
 
+// ── Template #51: Sales person pivot ──
+    const salesPersonMap = {};
+    if (results[3].status === 'fulfilled') {
+      const lineItems = toArray(results[3].value);
+      lineItems.forEach(li => {
+        const sp = (li.sales_person || '').trim();
+        if (!sp || sp === 'NULL' || sp === 'null') return;
+        const cust = (li.party_name || '').trim();
+        const vno = (li.voucher_number || '').trim();
+        const amt = cleanNum(li.net_amount_inr || li.amount_inr || li.gross_total_inr);
+        if (!salesPersonMap[sp]) salesPersonMap[sp] = { revenue: 0, customers: new Set(), vouchers: new Set() };
+        salesPersonMap[sp].revenue += amt;
+        if (cust) salesPersonMap[sp].customers.add(cust);
+        if (vno) salesPersonMap[sp].vouchers.add(vno);
+      });
+    }
+
+    const salesPersonTableData = Object.entries(salesPersonMap)
+      .sort((a, b) => b[1].revenue - a[1].revenue)
+      .map(([name, data], i) => ({
+        key: String(i + 1),
+        name,
+        revenue: data.revenue,
+        customers: data.customers.size,
+        avgInvoice: `₹${data.vouchers.size > 0 ? Math.round(data.revenue / data.vouchers.size).toLocaleString('en-IN') : '0'}`,
+        growth: null,
+      }));
+
     return {
       source: 'live',
       kpis: { totalRevenue, totalCustomers, avgOrderValue, overallMarginPct },
@@ -290,6 +324,7 @@ export const fetchSalesIntelligenceData = async () => {
       stateDistribution,
       stateTableData,
       categoryTableData,
+      salesPersonTableData,
       invoices,
     };
   } catch (err) {
@@ -1093,6 +1128,25 @@ function parseCityFromAddress(address) {
   return null;
 }
 
+const INDIA_REGIONS = new Set(['andhra pradesh', 'assam', 'bihar', 'chhattisgarh', 'delhi', 'goa', 'gujarat', 'haryana', 'himachal pradesh', 'jharkhand', 'karnataka', 'kerala', 'madhya pradesh', 'maharashtra', 'odisha', 'punjab', 'rajasthan', 'tamil nadu', 'telangana', 'uttar pradesh', 'uttarakhand', 'west bengal']);
+
+function firstText(...values) {
+  return values.find(value => typeof value === 'string' && value.trim())?.trim() || '';
+}
+
+function readCoordinate(...values) {
+  for (const value of values) {
+    const coordinate = Number(value);
+    if (Number.isFinite(coordinate)) return coordinate;
+  }
+  return null;
+}
+
+function isIndianCustomer({ region, country, address }) {
+  const location = `${region} ${country} ${address}`.toLowerCase();
+  return country.toLowerCase() === 'india' || INDIA_REGIONS.has(region.toLowerCase()) || /\bindia\b/.test(location);
+}
+
 export const fetchGeoCustomersData = async () => {
   try {
     // Fetch all three templates in parallel — #23 (invoices), #4 (risk/outstanding), #19 (customer master/address)
@@ -1128,14 +1182,19 @@ export const fetchGeoCustomersData = async () => {
       }
     });
 
-    // ── Build customer master map: customer_name → { city, address }
+    // ── Build customer master map: customer name → location and available coordinates
     const masterMap = {};
     customerMaster.forEach(c => {
-      const name = String(c.customer_name || '').trim();
+      const name = firstText(c.customer_name, c.party_name, c.ledger_name, c.name);
       if (name) {
         masterMap[name.toLowerCase()] = {
+          name,
           city: parseCityFromAddress(c.address),
           address: c.address || '',
+          region: firstText(c.state, c.state_name, c.place_of_supply),
+          country: firstText(c.country, c.country_name),
+          lat: readCoordinate(c.latitude, c.lat),
+          lng: readCoordinate(c.longitude, c.lng, c.long),
         };
       }
     });
@@ -1143,13 +1202,13 @@ export const fetchGeoCustomersData = async () => {
     // ── Aggregate invoices by party_name
     const customerMap = {};
     invoices.forEach(inv => {
-      const name = String(inv.party_name || '').trim();
+      const name = firstText(inv.party_name, inv.customer_name, inv.customer, inv.ledger_name);
       if (!name) return;
       const key = name.toLowerCase();
       if (!customerMap[key]) {
         customerMap[key] = {
           name,
-          region: inv.place_of_supply || 'Unknown',
+          region: firstText(inv.place_of_supply, inv.state, inv.state_name) || 'Unknown',
           revenue: 0,
           orders: 0,
           lastInvoiceDate: null,
@@ -1202,7 +1261,10 @@ export const fetchGeoCustomersData = async () => {
       return {
         name:          c.name,
         region:        c.region,
+        id:            key,
         city:          master.city || c.region, // fall back to state if city not parseable
+        region:        master.region || c.region,
+        country:       master.country || '',
         revenue:       c.revenue,
         outstanding,
         orders:        c.orders,
@@ -1210,13 +1272,41 @@ export const fetchGeoCustomersData = async () => {
         health,
         creditLimit:   null, // not available in Tally
         invoices:      c.invoiceList,
-        // lat/lng not available from Tally — frontend keeps static pins for known customers
-        lat: null,
-        lng: null,
+        // Use exact coordinates if the Tally template supplies them. The frontend
+        // otherwise places the real customer around its real state/country centre.
+        lat: master.lat,
+        lng: master.lng,
       };
     });
 
-    return result;
+    // Customer master may include customers without invoices. They are still real
+    // Tally customers and must be visible rather than replaced with demo entries.
+    Object.entries(masterMap).forEach(([key, master]) => {
+      if (customerMap[key]) return;
+      const name = master.name || key;
+      const riskEntry = riskMap[key] || {};
+      result.push({
+        id: key,
+        name,
+        region: master.region || 'Unknown',
+        city: master.city || master.region || 'Unknown',
+        country: master.country || '',
+        revenue: 0,
+        outstanding: riskEntry.outstanding || 0,
+        orders: 0,
+        daysSinceBill: 999,
+        health: riskEntry.risk?.includes('HIGH') ? 'at_risk' : 'inactive',
+        creditLimit: null,
+        invoices: [],
+        lat: master.lat,
+        lng: master.lng,
+      });
+    });
+
+    return result.map(customer => ({
+      ...customer,
+      isIndia: isIndianCustomer({ region: customer.region || '', country: customer.country || '', address: masterMap[String(customer.name).toLowerCase()]?.address || '' }),
+    }));
   } catch (err) {
     console.error('[sheetService] fetchGeoCustomersData error:', err);
     return [];

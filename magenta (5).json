@@ -1,0 +1,249 @@
+﻿{
+  "created": "1788341208274",
+  "updated": "1788341208274",
+  "name": "magenta",
+  "description": "",
+  "tags": [],
+  "pieces": [
+    "@puchoaistudio/tool-webhook",
+    "@puchoaistudio/tool-tallyconnectionv3",
+    "@puchoaistudio/tool-http"
+  ],
+  "template": {
+    "displayName": "magenta",
+    "trigger": {
+      "name": "trigger",
+      "valid": true,
+      "displayName": "Catch Webhook",
+      "type": "TOOL_TRIGGER",
+      "settings": {
+        "pieceName": "@puchoaistudio/tool-webhook",
+        "pieceVersion": "2.0.4",
+        "input": {
+          "authType": "none",
+          "authFields": {}
+        },
+        "sampleData": {},
+        "propertySettings": {
+          "authType": {
+            "type": "MANUAL"
+          },
+          "authFields": {
+            "type": "MANUAL",
+            "schema": {}
+          },
+          "liveMarkdown": {
+            "type": "MANUAL"
+          },
+          "syncMarkdown": {
+            "type": "MANUAL"
+          },
+          "testMarkdown": {
+            "type": "MANUAL"
+          }
+        },
+        "triggerName": "catch_webhook"
+      },
+      "nextAction": {
+        "name": "step_1",
+        "skip": false,
+        "type": "PIECE",
+        "valid": true,
+        "settings": {
+          "input": {
+            "secretCode": "test",
+            "tallyconnection": "6361698c-f12c-4760-9a68-b522b27b5096",
+            "incomingSecretKey": "{{trigger['body']['secret']}}"
+          },
+          "pieceName": "@puchoaistudio/tool-tallyconnectionv3",
+          "actionName": "get_tally_connection",
+          "sampleData": {},
+          "pieceVersion": "2.2.0",
+          "propertySettings": {
+            "secretCode": {
+              "type": "MANUAL"
+            },
+            "tallyconnection": {
+              "type": "MANUAL"
+            },
+            "incomingSecretKey": {
+              "type": "MANUAL"
+            }
+          },
+          "errorHandlingOptions": {
+            "retryOnFailure": {
+              "value": false
+            },
+            "continueOnFailure": {
+              "value": false
+            }
+          }
+        },
+        "nextAction": {
+          "name": "step_3",
+          "skip": true,
+          "type": "PIECE",
+          "valid": true,
+          "settings": {
+            "input": {
+              "url": "https://joystick-thermal-onyx.ngrok-free.dev/api/tally/token\n",
+              "body": {
+                "data": {
+                  "agentId": "{{step_1.agentId}}",
+                  "accessToken": "{{step_1.accessToken}}"
+                }
+              },
+              "method": "POST",
+              "headers": {
+                "Content-Type": "application/json",
+                "x-pucho-callback-secret": "81023630e0abdaa8c3d30f6ef2110b7ae077714078ae84b74f608b0d3c48bb23"
+              },
+              "authType": "NONE",
+              "stopFlow": false,
+              "body_type": "json",
+              "use_proxy": false,
+              "authFields": {},
+              "failureMode": "continue_none",
+              "queryParams": {},
+              "proxy_settings": {},
+              "response_is_binary": false
+            },
+            "pieceName": "@puchoaistudio/tool-http",
+            "actionName": "send_request",
+            "sampleData": {},
+            "pieceVersion": "2.0.0",
+            "propertySettings": {
+              "url": {
+                "type": "MANUAL"
+              },
+              "body": {
+                "type": "MANUAL",
+                "schema": {
+                  "data": {
+                    "type": "JSON",
+                    "required": true,
+                    "displayName": "JSON Body"
+                  }
+                }
+              },
+              "method": {
+                "type": "MANUAL"
+              },
+              "headers": {
+                "type": "MANUAL"
+              },
+              "timeout": {
+                "type": "MANUAL"
+              },
+              "authType": {
+                "type": "MANUAL"
+              },
+              "stopFlow": {
+                "type": "MANUAL"
+              },
+              "body_type": {
+                "type": "MANUAL"
+              },
+              "use_proxy": {
+                "type": "MANUAL"
+              },
+              "authFields": {
+                "type": "MANUAL",
+                "schema": {}
+              },
+              "failureMode": {
+                "type": "MANUAL"
+              },
+              "queryParams": {
+                "type": "MANUAL"
+              },
+              "proxy_settings": {
+                "type": "MANUAL",
+                "schema": {}
+              },
+              "response_is_binary": {
+                "type": "MANUAL"
+              }
+            },
+            "errorHandlingOptions": {
+              "retryOnFailure": {
+                "value": false
+              },
+              "continueOnFailure": {
+                "value": false
+              }
+            }
+          },
+          "nextAction": {
+            "name": "step_2",
+            "type": "PIECE",
+            "valid": true,
+            "settings": {
+              "input": {
+                "fields": {
+                  "body": {
+                    "agentId": "{{step_1.agentId}}",
+                    "accessToken": "{{step_1.accessToken}}"
+                  },
+                  "status": 200,
+                  "headers": {}
+                },
+                "respond": "stop",
+                "responseType": "json"
+              },
+              "pieceName": "@puchoaistudio/tool-webhook",
+              "actionName": "return_response",
+              "sampleData": {},
+              "pieceVersion": "2.0.4",
+              "propertySettings": {
+                "fields": {
+                  "type": "MANUAL",
+                  "schema": {
+                    "body": {
+                      "type": "JSON",
+                      "required": true,
+                      "displayName": "JSON Body"
+                    },
+                    "status": {
+                      "type": "NUMBER",
+                      "required": false,
+                      "displayName": "Status",
+                      "defaultValue": 200
+                    },
+                    "headers": {
+                      "type": "OBJECT",
+                      "required": false,
+                      "displayName": "Headers"
+                    }
+                  }
+                },
+                "respond": {
+                  "type": "MANUAL"
+                },
+                "responseType": {
+                  "type": "MANUAL"
+                }
+              },
+              "errorHandlingOptions": {
+                "retryOnFailure": {
+                  "value": false
+                },
+                "continueOnFailure": {
+                  "value": false
+                }
+              }
+            },
+            "displayName": "Return Response"
+          },
+          "displayName": "Send HTTP request"
+        },
+        "displayName": "Tally Connection"
+      }
+    },
+    "valid": true,
+    "agentIds": [],
+    "connectionIds": [],
+    "schemaVersion": "7"
+  },
+  "blogUrl": ""
+}

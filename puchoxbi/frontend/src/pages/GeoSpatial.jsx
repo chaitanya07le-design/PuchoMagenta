@@ -14,28 +14,6 @@ import { api } from '../utils/api';
    DATA
    ═══════════════════════════════════════════════════════════════════════ */
 
-const indiaCustomers = [
-  { id: 1, name: 'Megha Compusoft', lat: 18.5289, lng: 73.8744, city: 'Pune', region: 'Maharashtra', revenue: 5000000, outstanding: 120000, health: 'active', orders: 47, daysSinceBill: 2, creditLimit: 1000000, invoices: [{ id: 'INV-1001', date: '14 Jun 2026', amount: 250000, status: 'Paid' }, { id: 'INV-998', date: '08 Jun 2026', amount: 180000, status: 'Pending' }, { id: 'INV-992', date: '01 Jun 2026', amount: 320000, status: 'Paid' }] },
-  { id: 2, name: 'Reliance Digital', lat: 19.0760, lng: 72.8777, city: 'Mumbai', region: 'Maharashtra', revenue: 8500000, outstanding: 850000, health: 'active', orders: 112, daysSinceBill: 5, creditLimit: 2000000, invoices: [{ id: 'INV-1003', date: '12 Jun 2026', amount: 450000, status: 'Paid' }, { id: 'INV-997', date: '06 Jun 2026', amount: 380000, status: 'Overdue' }] },
-  { id: 3, name: 'Tata Consulting', lat: 23.0225, lng: 72.5714, city: 'Ahmedabad', region: 'Gujarat', revenue: 6200000, outstanding: 340000, health: 'active', orders: 68, daysSinceBill: 7, creditLimit: 1500000, invoices: [{ id: 'INV-999', date: '09 Jun 2026', amount: 280000, status: 'Pending' }] },
-  { id: 4, name: 'Infosys Ltd', lat: 12.9716, lng: 77.5946, city: 'Bengaluru', region: 'Karnataka', revenue: 2800000, outstanding: 950000, health: 'at_risk', orders: 23, daysSinceBill: 42, creditLimit: 800000, invoices: [{ id: 'INV-985', date: '05 May 2026', amount: 120000, status: 'Overdue' }] },
-  { id: 5, name: 'HDFC Bank', lat: 19.0176, lng: 72.8562, city: 'Mumbai', region: 'Maharashtra', revenue: 12000000, outstanding: 0, health: 'active', orders: 156, daysSinceBill: 1, creditLimit: 5000000, invoices: [{ id: 'INV-1005', date: '15 Jun 2026', amount: 680000, status: 'Paid' }] },
-  { id: 6, name: 'Sun Pharma', lat: 22.3072, lng: 73.1812, city: 'Vadodara', region: 'Gujarat', revenue: 1100000, outstanding: 150000, health: 'inactive', orders: 5, daysSinceBill: 95, creditLimit: 500000, invoices: [{ id: 'INV-920', date: '13 Mar 2026', amount: 95000, status: 'Overdue' }] },
-  { id: 7, name: 'Maruti Suzuki', lat: 28.4595, lng: 77.0266, city: 'Gurgaon', region: 'Haryana', revenue: 400000, outstanding: 50000, health: 'lost', orders: 2, daysSinceBill: 185, creditLimit: 200000, invoices: [{ id: 'INV-812', date: '13 Dec 2025', amount: 50000, status: 'Overdue' }] },
-  { id: 8, name: 'Adani Green', lat: 23.0300, lng: 72.5800, city: 'Ahmedabad', region: 'Gujarat', revenue: 7200000, outstanding: 280000, health: 'at_risk', orders: 34, daysSinceBill: 55, creditLimit: 1200000, invoices: [{ id: 'INV-960', date: '22 Apr 2026', amount: 340000, status: 'Pending' }] },
-  { id: 9, name: 'Wipro Tech', lat: 18.5400, lng: 73.8800, city: 'Pune', region: 'Maharashtra', revenue: 4800000, outstanding: 678000, health: 'active', orders: 89, daysSinceBill: 10, creditLimit: 1500000, invoices: [{ id: 'INV-995', date: '06 Jun 2026', amount: 220000, status: 'Paid' }] },
-  { id: 10, name: 'Bajaj Auto', lat: 18.5100, lng: 73.8500, city: 'Pune', region: 'Maharashtra', revenue: 3200000, outstanding: 420000, health: 'active', orders: 45, daysSinceBill: 8, creditLimit: 900000, invoices: [{ id: 'INV-1000', date: '10 Jun 2026', amount: 180000, status: 'Pending' }] },
-];
-
-const globalCustomers = [
-  { id: 101, name: 'Tech Solutions LLC', lat: 40.7128, lng: -74.0060, city: 'New York', region: 'USA', revenue: 25000000, outstanding: 0, health: 'active', orders: 89, daysSinceBill: 3, creditLimit: 5000000, invoices: [{ id: 'INV-G101', date: '13 Jun 2026', amount: 1200000, status: 'Paid' }] },
-  { id: 102, name: 'Global Finance Inc', lat: 51.5074, lng: -0.1278, city: 'London', region: 'UK', revenue: 18000000, outstanding: 1200000, health: 'active', orders: 64, daysSinceBill: 7, creditLimit: 3000000, invoices: [{ id: 'INV-G102', date: '09 Jun 2026', amount: 800000, status: 'Pending' }] },
-  { id: 103, name: 'Desert Retail Co', lat: 25.2048, lng: 55.2708, city: 'Dubai', region: 'UAE', revenue: 9500000, outstanding: 3500000, health: 'at_risk', orders: 31, daysSinceBill: 35, creditLimit: 2000000, invoices: [{ id: 'INV-G103', date: '12 May 2026', amount: 650000, status: 'Overdue' }] },
-  { id: 104, name: 'Asia Logistics Hub', lat: 1.3521, lng: 103.8198, city: 'Singapore', region: 'Singapore', revenue: 32000000, outstanding: 0, health: 'active', orders: 142, daysSinceBill: 1, creditLimit: 8000000, invoices: [{ id: 'INV-G104', date: '15 Jun 2026', amount: 2100000, status: 'Paid' }] },
-  { id: 105, name: 'Sydney Traders', lat: -33.8688, lng: 151.2093, city: 'Sydney', region: 'Australia', revenue: 4500000, outstanding: 4500000, health: 'inactive', orders: 8, daysSinceBill: 120, creditLimit: 1000000, invoices: [{ id: 'INV-G105', date: '15 Feb 2026', amount: 320000, status: 'Overdue' }] },
-  { id: 106, name: 'Euro Manufacturing', lat: 48.8566, lng: 2.3522, city: 'Paris', region: 'France', revenue: 12000000, outstanding: 12000000, health: 'lost', orders: 3, daysSinceBill: 200, creditLimit: 2000000, invoices: [{ id: 'INV-G106', date: '28 Nov 2025', amount: 180000, status: 'Overdue' }] },
-];
-
 /* ═══════════════════════════════════════════════════════════════════════
    CONFIG & HELPERS
    ═══════════════════════════════════════════════════════════════════════ */
@@ -73,6 +51,21 @@ const regionCenters = {
   Australia:   { lat: -25.3, lng: 134.8, zoom: 4 },
   France:      { lat: 46.6, lng: 2.35, zoom: 6 },
 };
+
+const COUNTRY_CENTERS = { india: [22.5, 78.5], usa: [39.8, -98.6], 'united states': [39.8, -98.6], uk: [54.5, -2.5], 'united kingdom': [54.5, -2.5], uae: [24.3, 54.4], 'united arab emirates': [24.3, 54.4], singapore: [1.35, 103.82], australia: [-25.3, 134.8], france: [46.6, 2.35] };
+
+function stableOffset(value) {
+  return Array.from(String(value || '')).reduce((hash, char) => ((hash * 31) + char.charCodeAt(0)) | 0, 0);
+}
+
+function mapPosition(customer) {
+  if (Number.isFinite(customer.lat) && Number.isFinite(customer.lng)) return [customer.lat, customer.lng];
+  const regionCenter = regionCenters[customer.region];
+  const countryCenter = COUNTRY_CENTERS[String(customer.country || '').toLowerCase()];
+  const [lat, lng] = regionCenter ? [regionCenter.lat, regionCenter.lng] : countryCenter || (customer.isIndia ? COUNTRY_CENTERS.india : [20, 0]);
+  const offset = stableOffset(customer.name);
+  return [lat + (((offset % 17) - 8) * 0.035), lng + ((((offset >> 5) % 17) - 8) * 0.035)];
+}
 
 function getCustomerIcon(health, isSelected) {
   const size = isSelected ? 20 : 14;
@@ -132,28 +125,23 @@ export default function GeoSpatial() {
       .catch(() => setLiveCustomers([]));
   }, []);
 
-  /* ── Merge live Tally data into static customers (India view only) ── */
+  /* ── Use Tally customers directly; never fall back to demo business data. ── */
   const rawCurrentCustomers = useMemo(() => {
-    const base = viewMode === 'india' ? indiaCustomers : globalCustomers;
-    if (viewMode !== 'india' || liveCustomers.length === 0) return base;
-    // Build a lookup by lowercase name from live data
-    const liveMap = {};
-    liveCustomers.forEach(lc => { liveMap[lc.name.toLowerCase()] = lc; });
-    return base.map(c => {
-      const live = liveMap[c.name.toLowerCase()];
-      if (!live) return c;
-      return {
-        ...c,
-        revenue:       live.revenue       ?? c.revenue,
-        outstanding:   live.outstanding   ?? c.outstanding,
-        orders:        live.orders        ?? c.orders,
-        daysSinceBill: live.daysSinceBill ?? c.daysSinceBill,
-        health:        live.health        ?? c.health,
-        city:          live.city          ?? c.city,
-        region:        live.region        ?? c.region,
-        invoices:      live.invoices && live.invoices.length > 0 ? live.invoices : c.invoices,
-        // creditLimit and lat/lng kept from static data
+    const visibleCustomers = liveCustomers.filter(customer =>
+      viewMode === 'india' ? customer.isIndia : !customer.isIndia
+    );
+
+    return visibleCustomers.map((customer, index) => {
+      const normalized = {
+        ...customer,
+        id: customer.id || `${customer.name || 'customer'}-${index}`,
+        city: customer.city || 'Unknown',
+        region: customer.region || customer.country || 'Unknown',
+        creditLimit: Number(customer.creditLimit) || 0,
+        invoices: Array.isArray(customer.invoices) ? customer.invoices : [],
       };
+      const [lat, lng] = mapPosition(normalized);
+      return { ...normalized, lat, lng };
     });
   }, [viewMode, liveCustomers]);
 
@@ -169,8 +157,8 @@ export default function GeoSpatial() {
   const currency = viewMode === 'india' ? '₹' : '$';
 
   /* ── Revenue range limits (for slider) ── */
-  const maxRevenue = useMemo(() => Math.max(...currentCustomers.map(c => c.revenue)), [currentCustomers]);
-  const sliderMax = useMemo(() => Math.ceil(maxRevenue / 1000000) * 1000000, [maxRevenue]);
+  const maxRevenue = useMemo(() => Math.max(0, ...currentCustomers.map(c => c.revenue)), [currentCustomers]);
+  const sliderMax = useMemo(() => Math.max(1000000, Math.ceil(maxRevenue / 1000000) * 1000000), [maxRevenue]);
 
   /* ── Whenever view mode changes, reset everything ── */
   useEffect(() => {
@@ -282,10 +270,10 @@ export default function GeoSpatial() {
     setDrillLevel(1);
     setDrillPath([overview, regionName]);
     setSelectedCustomer(null);
-    const rc = regionCenters[regionName];
-    if (rc) {
-      setMapCenter([rc.lat, rc.lng]);
-      setMapZoom(rc.zoom);
+    const regionCustomer = currentCustomers.find(c => c.region === regionName);
+    if (regionCustomer) {
+      setMapCenter([regionCustomer.lat, regionCustomer.lng]);
+      setMapZoom(viewMode === 'india' ? 7 : 4);
     }
   };
 
@@ -332,8 +320,8 @@ export default function GeoSpatial() {
       setDrillLevel(1);
       setDrillPath(prev => [prev[0], prev[1]]);
       setSelectedCustomer(null);
-      const rc = regionCenters[drillPath[1]];
-      if (rc) { setMapCenter([rc.lat, rc.lng]); setMapZoom(rc.zoom); }
+      const regionCustomer = currentCustomers.find(c => c.region === drillPath[1]);
+      if (regionCustomer) { setMapCenter([regionCustomer.lat, regionCustomer.lng]); setMapZoom(viewMode === 'india' ? 7 : 4); }
     } else if (level === 2) {
       setDrillLevel(2);
       setDrillPath(prev => [prev[0], prev[1], prev[2]]);

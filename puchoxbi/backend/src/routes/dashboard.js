@@ -250,6 +250,22 @@ router.get('/live', async (req, res) => {
         health: r.health || 'active',
       }));
 
+      // Build funnel from DB data
+      let totalOutstanding = 0;
+      try {
+        const outRes = await query(
+          `SELECT COALESCE(SUM(outstanding_amount), 0) AS total_outstanding FROM receivables WHERE company_id = $1 AND outstanding_amount > 0`,
+          [companyId]
+        );
+        totalOutstanding = parseFloat(outRes.rows[0].total_outstanding) || 0;
+      } catch {}
+      const funnel = [
+        { name: 'Due Today', value: totalOutstanding, fill: '#c74b63' },
+        { name: 'Contacted', value: 0, fill: '#e07a8e' },
+        { name: 'Promised', value: 0, fill: '#edabb5' },
+        { name: 'Collected', value: collectedToday, fill: '#0d7d4a' },
+      ];
+
       let syncStatus = null;
       try {
         const syncRes = await query(
@@ -273,6 +289,7 @@ router.get('/live', async (req, res) => {
           openTasks: tasksResult.rows[0].open_tasks || 0,
         },
         expectedCollections,
+        funnel,
       });
     } catch (dbErr) {
       console.error('[Dashboard] DB fallback also failed:', dbErr.message);
